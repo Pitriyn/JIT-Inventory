@@ -1,0 +1,90 @@
+{
+  "dialect": "mssql",
+  "id": "612283fb-1502-4b82-a74b-f4409e7b253e",
+  "prevIds": [
+    "00000000-0000-0000-0000-000000000000"
+  ],
+  "version": "2",
+  "ddl": [
+    {
+      "name": "sysdiagrams",
+      "entityType": "tables",
+      "schema": "dbo"
+    },
+    {
+      "type": "sysname",
+      "notNull": true,
+      "generated": null,
+      "identity": null,
+      "name": "name",
+      "entityType": "columns",
+      "schema": "dbo",
+      "table": "sysdiagrams"
+    },
+    {
+      "type": "int",
+      "notNull": true,
+      "generated": null,
+      "identity": null,
+      "name": "principal_id",
+      "entityType": "columns",
+      "schema": "dbo",
+      "table": "sysdiagrams"
+    },
+    {
+      "type": "int",
+      "notNull": false,
+      "generated": null,
+      "identity": {
+        "increment": 1,
+        "seed": 1
+      },
+      "name": "diagram_id",
+      "entityType": "columns",
+      "schema": "dbo",
+      "table": "sysdiagrams"
+    },
+    {
+      "type": "int",
+      "notNull": false,
+      "generated": null,
+      "identity": null,
+      "name": "version",
+      "entityType": "columns",
+      "schema": "dbo",
+      "table": "sysdiagrams"
+    },
+    {
+      "type": "varbinary(max)",
+      "notNull": false,
+      "generated": null,
+      "identity": null,
+      "name": "definition",
+      "entityType": "columns",
+      "schema": "dbo",
+      "table": "sysdiagrams"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "principal_id",
+        "name"
+      ],
+      "name": "UK_principal_name",
+      "entityType": "uniques",
+      "schema": "dbo",
+      "table": "sysdiagrams"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        "diagram_id"
+      ],
+      "name": "PK__sysdiagr__C2B05B611E1F1AD3",
+      "entityType": "pks",
+      "schema": "dbo",
+      "table": "sysdiagrams"
+    }
+  ],
+  "renames": []
+}

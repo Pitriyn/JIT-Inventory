@@ -1,3 +1,8 @@
+@import "./pmc-red-dashboard.css";
+@import "./pmc-schedule-red.css";
+@import "./pmc-transit-red.css";
+@import "./pmc-spb-red.css";
+
 /* ===== PMC Design System — index.css ===== */
 
 /* Reset */
@@ -8,53 +13,111 @@
 }
 
 :root {
-  /* Colors – Cyber Pro Dark */
-  --bg-primary: #0a0e17;
-  --bg-surface: rgba(16, 23, 42, 0.6);
-  --bg-surface-2: rgba(30, 41, 59, 0.7);
-  --bg-surface-3: rgba(51, 65, 85, 0.8);
-  --bg-hover: rgba(30, 41, 59, 0.8);
-  
-  /* Cyber Effects */
-  --glass: rgba(15, 23, 42, 0.65);
-  --glass-border: rgba(0, 210, 255, 0.15);
-  --glass-blur: blur(16px);
 
-  /* Primary Accents — Cyber Blue & Emerald */
-  --accent: #00d2ff;
-  --accent-light: #38bdf8;
-  --accent-glow: rgba(0, 210, 255, 0.25);
-  --accent-gradient: linear-gradient(135deg, #00d2ff, #0077ff);
-  
-  --success: #00e0a3;
-  --success-color: #00e0a3;
+  /* =====================================================
+     PMC PROFESSIONAL RED & WHITE THEME
+     ===================================================== */
+
+  /* Background */
+  --bg-primary: #f7f8fa;
+  --bg-surface: #ffffff;
+  --bg-surface-2: #f9fafb;
+  --bg-surface-3: #f1f3f5;
+  --bg-hover: #fef2f2;
+
+  /* Main PMC Color */
+  --accent: #b91c1c;
+  --accent-light: #dc2626;
+  --accent-dark: #991b1b;
+  --accent-glow: rgba(185, 28, 28, 0.16);
+
+  --accent-gradient:
+    linear-gradient(
+      135deg,
+      #991b1b,
+      #dc2626
+    );
+
+  /* Success */
+  --success: #16a34a;
+  --success-color: #16a34a;
   --success-text: #ffffff;
-  --success-bg: rgba(0, 224, 163, 0.1);
-  --warning: #fbbf24;
-  --warning-bg: rgba(251, 191, 36, 0.1);
-  --danger: #ef4444;
-  --danger-bg: rgba(239, 68, 68, 0.1);
-  --info: #3b82f6;
-  --info-bg: rgba(59, 130, 246, 0.1);
+  --success-bg: #f0fdf4;
 
-  /* Text & Border */
-  --text-primary: #f8fafc;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
-  --border: rgba(0, 210, 255, 0.1);
-  --border-accent: rgba(0, 210, 255, 0.5);
+  /* Warning */
+  --warning: #d97706;
+  --warning-bg: #fffbeb;
 
-  /* Cyber Shadows */
-  --shadow-sm: 0 4px 6px rgba(0, 0, 0, 0.3);
-  --shadow-md: 0 8px 15px rgba(0, 0, 0, 0.4);
-  --shadow-lg: 0 15px 30px rgba(0, 0, 0, 0.5);
-  --shadow-glow: 0 0 20px rgba(0, 210, 255, 0.2);
+  /* Danger */
+  --danger: #dc2626;
+  --danger-bg: #fef2f2;
 
-  /* Typography */
+  /* Info */
+  --info: #2563eb;
+  --info-bg: #eff6ff;
+
+  /* =====================================================
+     TEXT
+     ===================================================== */
+
+  --text-primary: #1f2937;
+  --text-secondary: #6b7280;
+  --text-muted: #9ca3af;
+
+  /* =====================================================
+     BORDER
+     ===================================================== */
+
+  --border: #e5e7eb;
+  --border-accent: rgba(185, 28, 28, 0.35);
+
+  /* =====================================================
+     CARD / GLASS
+     ===================================================== */
+
+  --glass: rgba(255, 255, 255, 0.96);
+  --glass-border: #e5e7eb;
+  --glass-blur: blur(10px);
+
+  /* =====================================================
+     SHADOW
+     ===================================================== */
+
+  --shadow-sm:
+    0 2px 6px rgba(0, 0, 0, 0.06);
+
+  --shadow-md:
+    0 6px 18px rgba(0, 0, 0, 0.08);
+
+  --shadow-lg:
+    0 12px 30px rgba(0, 0, 0, 0.10);
+
+  --shadow-glow:
+    0 0 20px rgba(185, 28, 28, 0.12);
+
+  /* =====================================================
+     COMPATIBILITY VARIABLES
+     Supaya CSS halaman lama tetap berjalan
+     ===================================================== */
+
+  --primary-color: #b91c1c;
+  --primary-light: #dc2626;
+  --primary-dark: #991b1b;
+
+  --bg-card: #ffffff;
+  --bg-primary-light: #f9fafb;
+
+  --border-color: #e5e7eb;
+
+  /* =====================================================
+     TYPOGRAPHY
+     ===================================================== */
+
   --font: 'Inter', system-ui, sans-serif;
   --font-heading: 'Outfit', system-ui, sans-serif;
-  --tracking: 0.02em;
-  
+
+  --tracking: 0.01em;
+
   --fs-xs: 0.75rem;
   --fs-sm: 0.825rem;
   --fs-base: 0.95rem;
@@ -62,30 +125,50 @@
   --fs-lg: 1.35rem;
   --fs-xl: 1.75rem;
   --fs-2xl: 2.25rem;
+
   --fw-regular: 400;
   --fw-medium: 500;
   --fw-semibold: 600;
   --fw-bold: 700;
 
-  /* Spacing */
-  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px;
-  --sp-5: 20px; --sp-6: 24px; --sp-8: 32px; --sp-10: 40px;
+  /* =====================================================
+     SPACING
+     ===================================================== */
+
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-10: 40px;
   --sp-12: 48px;
 
-  /* Radius */
+  /* =====================================================
+     RADIUS
+     ===================================================== */
+
   --radius-sm: 4px;
   --radius-md: 8px;
-  --radius-lg: 16px;
-  --radius-xl: 24px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
   --radius-full: 9999px;
 
-  /* Transitions */
+  /* =====================================================
+     TRANSITIONS
+     ===================================================== */
+
   --ease-out: cubic-bezier(0.4, 0, 0.2, 1);
+
   --duration-fast: 150ms;
   --duration-base: 250ms;
   --duration-slow: 400ms;
 
-  /* Layout */
+  /* =====================================================
+     LAYOUT
+     ===================================================== */
+
   --sidebar-width: 250px;
   --sidebar-collapsed: 68px;
   --topbar-height: 64px;
@@ -132,7 +215,11 @@ body {
   font-family: var(--font);
   font-size: var(--fs-base);
   color: var(--text-primary);
-  background: radial-gradient(circle at 50% -20%, #1c2541, var(--bg-primary)); /* Restored Radial */
+  background: var(--bg-primary);
+  line-height: 1.6;
+  overflow: hidden;
+  height: 100vh;
+ /* Restored Radial */
   line-height: 1.6;
   overflow: hidden;
   height: 100vh;
@@ -222,3 +309,352 @@ input, select, textarea, button {
 .animate-fade { animation: fadeIn var(--duration-base) var(--ease-out); }
 .animate-slide-up { animation: slideUp var(--duration-base) cubic-bezier(0.34, 1.56, 0.64, 1); }
 
+/* =========================================================
+   PMC LOGIN - FULL RED WHITE OVERRIDE
+   ========================================================= */
+
+/* BACKGROUND LOGIN */
+.login-page-container {
+  position: fixed !important;
+  inset: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 30px !important;
+
+  background: #f8f9fa !important;
+  background-image: none !important;
+
+  overflow: auto !important;
+}
+
+/* MATIKAN EFEK BACKGROUND BIRU / UNGU */
+.login-page-container::before,
+.login-page-container::after {
+  display: none !important;
+  content: none !important;
+}
+
+/* CARD UTAMA */
+.login-glass-card {
+  position: relative !important;
+  z-index: 2 !important;
+
+  width: min(1000px, 100%) !important;
+  min-height: 580px !important;
+
+  display: flex !important;
+
+  background: #ffffff !important;
+  background-image: none !important;
+
+  border: 1px solid #e5e7eb !important;
+  border-radius: 20px !important;
+
+  overflow: hidden !important;
+
+  box-shadow:
+    0 20px 50px rgba(0, 0, 0, 0.12) !important;
+
+  animation: none !important;
+}
+
+
+/* =========================================================
+   BAGIAN KIRI
+   ========================================================= */
+
+.login-illustration {
+  width: 43% !important;
+
+  padding: 45px 40px !important;
+
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+
+  text-align: center !important;
+
+  color: #ffffff !important;
+
+  background: linear-gradient(
+    145deg,
+    #991b1b 0%,
+    #b91c1c 55%,
+    #dc2626 100%
+  ) !important;
+
+  background-image: linear-gradient(
+    145deg,
+    #991b1b 0%,
+    #b91c1c 55%,
+    #dc2626 100%
+  ) !important;
+
+  border: none !important;
+}
+
+
+/* LOGO / ICON PMC */
+.login-illustration .login-brand,
+.login-illustration .brand,
+.login-illustration .logo {
+  color: #ffffff !important;
+}
+
+
+/* SEMUA TEKS BAGIAN KIRI */
+.login-illustration h1,
+.login-illustration h2,
+.login-illustration h3,
+.login-illustration h4,
+.login-illustration p,
+.login-illustration span,
+.login-illustration div {
+  color: #ffffff !important;
+}
+
+
+/* ROBOT - UBAH DOMINAN BIRU MENJADI MERAH */
+.login-illustration svg {
+  filter: hue-rotate(160deg) saturate(1.35) !important;
+}
+
+
+/* Jika robot menggunakan container */
+.login-lottie-container {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+
+/* =========================================================
+   BAGIAN KANAN
+   ========================================================= */
+
+.login-form-section {
+  width: 57% !important;
+
+  padding: 55px 60px !important;
+
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+
+  background: #ffffff !important;
+  background-image: none !important;
+
+  color: #1f2937 !important;
+}
+
+
+/* JUDUL */
+.login-form-section h1 {
+  color: #111827 !important;
+
+  font-size: 32px !important;
+  font-weight: 700 !important;
+
+  margin-bottom: 10px !important;
+}
+
+
+/* SUBTITLE */
+.login-form-section > p {
+  color: #6b7280 !important;
+}
+
+
+/* LABEL */
+.login-form-section label {
+  color: #374151 !important;
+
+  font-weight: 600 !important;
+}
+
+
+/* INPUT */
+.login-form-section input {
+  width: 100% !important;
+
+  background: #ffffff !important;
+  background-image: none !important;
+
+  color: #111827 !important;
+
+  border: 1px solid #d1d5db !important;
+  border-radius: 10px !important;
+
+  box-shadow: none !important;
+}
+
+
+/* INPUT FOCUS */
+.login-form-section input:focus {
+  background: #ffffff !important;
+
+  border-color: #b91c1c !important;
+
+  outline: none !important;
+
+  box-shadow:
+    0 0 0 3px rgba(185, 28, 28, 0.10) !important;
+}
+
+
+/* PLACEHOLDER */
+.login-form-section input::placeholder {
+  color: #9ca3af !important;
+}
+
+
+/* ICON INPUT */
+.login-form-section svg {
+  color: #9ca3af !important;
+}
+
+
+/* PASSWORD ICON */
+.login-form-section .password-toggle,
+.login-form-section button[type="button"] {
+  color: #6b7280 !important;
+}
+
+
+/* =========================================================
+   TOMBOL LOGIN
+   ========================================================= */
+
+#login-submit-btn {
+  width: 100% !important;
+
+  background: linear-gradient(
+    135deg,
+    #991b1b,
+    #dc2626
+  ) !important;
+
+  background-image: linear-gradient(
+    135deg,
+    #991b1b,
+    #dc2626
+  ) !important;
+
+  color: #ffffff !important;
+
+  border: none !important;
+  border-radius: 10px !important;
+
+  font-weight: 700 !important;
+
+  box-shadow:
+    0 6px 16px rgba(185, 28, 28, 0.22) !important;
+
+  cursor: pointer !important;
+
+  transition: all 0.2s ease !important;
+}
+
+
+#login-submit-btn:hover {
+  background: linear-gradient(
+    135deg,
+    #7f1d1d,
+    #b91c1c
+  ) !important;
+
+  transform: translateY(-1px) !important;
+
+  box-shadow:
+    0 8px 20px rgba(185, 28, 28, 0.28) !important;
+}
+
+
+/* =========================================================
+   ERROR LOGIN
+   ========================================================= */
+
+#login-error {
+  color: #b91c1c !important;
+
+  background: #fef2f2 !important;
+
+  border: 1px solid #fecaca !important;
+
+  border-radius: 8px !important;
+}
+
+
+/* =========================================================
+   GARIS / WELCOME BACK
+   ========================================================= */
+
+.login-form-section .login-eyebrow,
+.login-form-section .eyebrow {
+  color: #b91c1c !important;
+}
+
+
+/* Jika teks WELCOME BACK menggunakan pseudo element */
+.login-form-section::before {
+  color: #b91c1c !important;
+}
+
+
+/* =========================================================
+   TEKS FOOTER
+   ========================================================= */
+
+.login-form-section small,
+.login-form-section .login-footer,
+.login-form-section .footer {
+  color: #9ca3af !important;
+}
+
+
+/* =========================================================
+   HILANGKAN EFEK GLASS / CYBER LAMA
+   ========================================================= */
+
+.login-glass-card,
+.login-form-section,
+.login-illustration {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+
+/* =========================================================
+   MOBILE
+   ========================================================= */
+
+@media (max-width: 768px) {
+
+  .login-page-container {
+    padding: 15px !important;
+    align-items: flex-start !important;
+  }
+
+  .login-glass-card {
+    width: 100% !important;
+    min-height: auto !important;
+    flex-direction: column !important;
+  }
+
+  .login-illustration {
+    width: 100% !important;
+    min-height: 300px !important;
+    padding: 30px 20px !important;
+  }
+
+  .login-form-section {
+    width: 100% !important;
+    padding: 35px 25px !important;
+  }
+
+  .login-form-section h1 {
+    font-size: 27px !important;
+  }
+}

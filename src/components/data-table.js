@@ -38,7 +38,7 @@ const DataTableComponent = (() => {
       td.colSpan = columns.length + (actions ? 1 : 0);
       td.innerHTML = `
         <div style="display:flex; flex-direction:column; align-items:center; gap:var(--sp-2); color:var(--text-muted); padding:var(--sp-10);">
-          <div style="font-size:2rem; filter:drop-shadow(0 0 10px rgba(255,255,255,0.1));">📭</div>
+          <div style="font-size:2rem; filter:drop-shadow(0 0 10px rgba(255,255,255,0.1));"></div>
           <div style="font-size:var(--fs-xs); font-weight:700; letter-spacing:0.05em;">BELUM ADA DATA TERSEDIA</div>
         </div>
       `;

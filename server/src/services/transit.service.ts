@@ -12,10 +12,27 @@ export async function getTransitInfo() {
   });
   const info = { blocks: [] as any[], materials: {} as Record<string, number>, materialsPcs: {} as Record<string, number> };
 
+  // ── PERFORMANCE FIX: Pre-build Map indexes instead of .filter() inside nested loop ──
+  // Old: O(blocks × rows × liveStock.length) → nested .filter() per row
+  // New: O(liveStock.length + inventory.length + blocks × rows) → single pass + O(1) lookup
+  const liveByRow = new Map<string, typeof liveStock>();
+  for (const l of liveStock) {
+    const key = l.blockRowId;
+    if (!liveByRow.has(key)) liveByRow.set(key, []);
+    liveByRow.get(key)!.push(l);
+  }
+
+  const invByRow = new Map<string, typeof inventory>();
+  for (const inv of inventory) {
+    const key = inv.blockRowId!;
+    if (!invByRow.has(key)) invByRow.set(key, []);
+    invByRow.get(key)!.push(inv);
+  }
+
   for (const block of layout) {
-    const bInfo = { id: block.id, blockNumber: block.blockNumber, rows: [] as any[] };
+    const bInfo = { id: block.id, blockCode: block.blockCode, rows: [] as any[] };
     for (const row of block.rows) {
-      const rowLive = liveStock.filter((l: any) => l.blockRowId === row.id);
+      const rowLive = liveByRow.get(row.id) || [];
       const totalQty = rowLive.reduce((sum, l) => sum + (l.qtyPallets || 0), 0);
       const totalPcs = rowLive.reduce((sum, l) => sum + parseFloat(String(l.pcs || "0")), 0);
       
@@ -29,8 +46,8 @@ export async function getTransitInfo() {
         }
       }
 
-      // Barcode-level detail from inventory
-      const rowInventory = inventory.filter(inv => inv.blockRowId === row.id);
+      // Barcode-level detail from inventory (O(1) lookup now)
+      const rowInventory = invByRow.get(row.id) || [];
 
       bInfo.rows.push({ 
         id: row.id, 
@@ -696,7 +713,7 @@ export async function relocateTransitPallet(barcode: string, targetBlockRowId: s
     const totalCurrentQty = rowLiveStock.reduce((sum: number, l: any) => sum + (l.qtyPallets || 0), 0);
     
     if (totalCurrentQty + inv.palletsAvailable > targetRow.maxPallets) {
-      throw new Error(`Kapasitas blok tujuan (${targetRow.blockLayout.blockNumber}.${targetRow.rowNumber}) penuh.`);
+      throw new Error(`Kapasitas blok tujuan (${targetRow.blockLayout.blockCode}.${targetRow.rowNumber}) penuh.`);
     }
 
     // Check material restriction for non-flexible rows
@@ -764,8 +781,8 @@ export async function relocateTransitPallet(barcode: string, targetBlockRowId: s
     const uom = await masterService.getMaterialUOM(inv.materialName, client as any);
     const timeInStr = nowTimeStr();
 
-    const oldLocStr = inv.blockLayout && inv.blockRow ? `B${inv.blockLayout.blockNumber}.${inv.blockRow.rowNumber}` : 'Unknown';
-    const newLocStr = targetRow.blockLayout ? `B${targetRow.blockLayout.blockNumber}.${targetRow.rowNumber}` : 'Unknown';
+    const oldLocStr = inv.blockLayout && inv.blockRow ? `${inv.blockLayout.blockCode}.${inv.blockRow.rowNumber}` : 'Unknown';
+    const newLocStr = targetRow.blockLayout ? `${targetRow.blockLayout.blockCode}.${targetRow.rowNumber}` : 'Unknown';
 
     // Mutation 1: OUT from Old Location
     if (inv.blockId && inv.blockRowId) {
@@ -806,7 +823,7 @@ export async function relocateTransitPallet(barcode: string, targetBlockRowId: s
     });
     return { 
       success: true, 
-      message: `Berhasil merelokasi ${inv.palletsAvailable} pallet ${inv.materialName} ke B${targetRow.blockLayout.blockNumber}.${targetRow.rowNumber}.` 
+      message: `Berhasil merelokasi ${inv.palletsAvailable} pallet ${inv.materialName} ke ${targetRow.blockLayout.blockCode}.${targetRow.rowNumber}.` 
     };
   });
 }

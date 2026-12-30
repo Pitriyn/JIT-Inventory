@@ -1,9 +1,18 @@
 /* ===== Warehouse Stock (WMS) Page ===== */
 const WarehouseStockPage = (() => {
   let fMaterial = '';
-  let fSupplier = '';
-  let fBarcode = '';
-  let selectedIds = new Set();
+let fSupplier = '';
+let fBarcode = '';
+let fStatus = '';
+let selectedIds = new Set();
+
+function getStockStatus(row) {
+  const pallets = Number(row.palletsAvailable) || 0;
+
+  if (pallets <= 0) return 'KRITIS';
+  if (pallets <= 2) return 'WARNING';
+  return 'AMAN';
+}
 
   function render() {
     if (window.location.hash !== '#/warehouse/stock') return;
@@ -27,7 +36,7 @@ const WarehouseStockPage = (() => {
       header.className = 'page-header';
       header.innerHTML = `
         <div>
-          <h2 class="page-title">📦 Stok Utama Gudang (WMS)</h2>
+          <h2 class="page-title">Stok Utama Gudang (WMS)</h2>
           <p class="page-subtitle">Pencatatan kedatangan inventaris gudang secara FIFO berdasarkan kemasan supplier.</p>
         </div>
         <button id="btn-add-stock" class="btn btn-primary">+ Terima Stok Baru</button>
@@ -63,12 +72,19 @@ const WarehouseStockPage = (() => {
 
     const wStock = PMCStore.getWarehouseStock();
     const filteredStock = wStock.filter(row => {
-      const matMatch = row.material.toLowerCase().includes(fMaterial.toLowerCase());
-      const supMatch = row.supplier.toLowerCase().includes(fSupplier.toLowerCase());
-      const barcodeList = (row.barcodes ? row.barcodes.join(' ') : '') + ' ' + (row.barcodeStart || '') + ' ' + (row.barcodeEnd || '');
-      const barMatch = barcodeList.toLowerCase().includes(fBarcode.toLowerCase());
-      return matMatch && supMatch && barMatch;
-    });
+  const matMatch = row.material.toLowerCase().includes(fMaterial.toLowerCase());
+  const supMatch = row.supplier.toLowerCase().includes(fSupplier.toLowerCase());
+
+  const barcodeList =
+    (row.barcodes ? row.barcodes.join(' ') : '') +
+    ' ' + (row.barcodeStart || '') +
+    ' ' + (row.barcodeEnd || '');
+
+  const barMatch = barcodeList.toLowerCase().includes(fBarcode.toLowerCase());
+  const statusMatch = !fStatus || getStockStatus(row) === fStatus;
+
+  return matMatch && supMatch && barMatch && statusMatch;
+});
 
     // Cleanup selectedIds
     const validIds = new Set(filteredStock.map(w => w.id));
@@ -91,9 +107,9 @@ const WarehouseStockPage = (() => {
     const statsRow = document.getElementById('ws-stats-row');
     if (statsRow) {
       statsRow.replaceChildren(
-        StatCardComponent.create({ label: 'Total Batch Aktif', value: wStock.length, icon: '🏷️', color: 'rgba(108,92,231,0.12)', noAnim: !isNewPage }),
-        StatCardComponent.create({ label: 'Material Tersedia', value: matCount, icon: '📦', color: 'rgba(0,184,148,0.12)', noAnim: !isNewPage }),
-        StatCardComponent.create({ label: 'Total Pallet', value: totalPallet, icon: '📋', color: 'rgba(253,203,110,0.12)', noAnim: !isNewPage })
+        StatCardComponent.create({ label: 'Total Batch Aktif', value: wStock.length, icon: '', color: 'rgba(108,92,231,0.12)', noAnim: !isNewPage }),
+        StatCardComponent.create({ label: 'Material Tersedia', value: matCount, icon: '', color: 'rgba(0,184,148,0.12)', noAnim: !isNewPage }),
+        StatCardComponent.create({ label: 'Total Pallet', value: totalPallet, icon: '', color: 'rgba(253,203,110,0.12)', noAnim: !isNewPage })
       );
     }
 
@@ -130,7 +146,7 @@ const WarehouseStockPage = (() => {
     const tableSection = document.getElementById('ws-table-section');
     if (tableSection) {
       if (wStock.length === 0) {
-        tableSection.innerHTML = `<div class="empty-state"><div class="empty-state-icon">📭</div><div class="empty-state-text">Belum ada stok fisik terdaftar di gudang. Klik "+ Terima Stok Baru" untuk memulai.</div></div>`;
+        tableSection.innerHTML = `<div class="empty-state"><div class="empty-state-icon"></div><div class="empty-state-text">Belum ada stok fisik terdaftar di gudang. Klik "+ Terima Stok Baru" untuk memulai.</div></div>`;
       } else {
         tableSection.innerHTML = `
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:var(--sp-4);">
@@ -152,6 +168,7 @@ const WarehouseStockPage = (() => {
                 <th>Supplier</th>
                 <th style="text-align:right">Qty/Pallet</th>
                 <th style="text-align:right">Sisa Pallet</th>
+                <th style="text-align:center">Status Stok</th>
                 <th style="text-align:center">Aksi</th>
               </tr>
               <tr style="background: rgba(108, 92, 231, 0.05);">
@@ -161,13 +178,30 @@ const WarehouseStockPage = (() => {
                 <th></th>
                 <th><input type="text" id="flt-mat" value="${fMaterial}" placeholder="Cari material..." class="form-control" style="padding:4px; font-size:11px; height:24px; min-width:80px; width:100%;"></th>
                 <th><input type="text" id="flt-sup" value="${fSupplier}" placeholder="Cari supplier..." class="form-control" style="padding:4px; font-size:11px; height:24px; min-width:80px; width:100%;"></th>
-                <th colspan="3"></th>
+                <th></th>
+                <th></th>
+                <th>
+               <select id="flt-status" class="form-control"
+                style="padding:4px;font-size:11px;height:28px;width:100%;">
+               <option value="">Semua Status</option>
+               <option value="AMAN" ${fStatus === 'AMAN' ? 'selected' : ''}>AMAN</option>
+               <option value="WARNING" ${fStatus === 'WARNING' ? 'selected' : ''}>WARNING</option>
+               <option value="KRITIS" ${fStatus === 'KRITIS' ? 'selected' : ''}>KRITIS</option>
+  </select>
+</th>
+<th></th>
               </tr>
             </thead>
             <tbody>
-              ${filteredStock.length === 0 ? '<tr><td colspan="9" style="text-align:center; padding:var(--sp-4); color:var(--text-secondary);">Data tidak ditemukan dengan filter yang dipilih.</td></tr>' : ''}
+              ${filteredStock.length === 0 ? '<tr><td colspan="10" style="text-align:center; padding:var(--sp-4); color:var(--text-secondary);">Data tidak ditemukan dengan filter yang dipilih.</td></tr>' : ''}
               ${filteredStock.map(row => {
                 const isChecked = selectedIds.has(row.id);
+                const stockStatus = getStockStatus(row);
+                const statusDisplay = stockStatus === 'KRITIS'
+  ? '<span style="display:inline-block;padding:5px 10px;border-radius:20px;background:#fee2e2;color:#b91c1c;font-weight:700;font-size:11px;">KRITIS</span>'
+  : stockStatus === 'WARNING'
+    ? '<span style="display:inline-block;padding:5px 10px;border-radius:20px;background:#fef3c7;color:#92400e;font-weight:700;font-size:11px;">WARNING</span>'
+    : '<span style="display:inline-block;padding:5px 10px;border-radius:20px;background:#d1fae5;color:#065f46;font-weight:700;font-size:11px;">AMAN</span>';
                 const barcodeDisplay = row.barcodeStart && row.barcodeEnd
                   ? `<span style="font-family:monospace;font-size:var(--fs-xs);background:rgba(108,92,231,0.10);padding:2px 6px;border-radius:4px;">${row.barcodeStart === row.barcodeEnd ? row.barcodeStart : row.barcodeStart + ' - ' + row.barcodeEnd}</span>`
                   : '<span style="color:var(--text-muted)">-</span>';
@@ -181,9 +215,17 @@ const WarehouseStockPage = (() => {
                     <td>${PMCStore.formatDate(row.dateIn)}${timeDisplay}</td>
                     <td><strong>${row.material}</strong></td>
                     <td>${row.supplier}</td>
-                    <td style="text-align:right"><strong>${row.qtyPerPallet}</strong></td>
-                    <td style="text-align:right"><span class="badge ${row.palletsAvailable > 0 ? 'badge-primary' : 'badge-danger'}">${row.palletsAvailable} Plt</span></td>
-                    <td style="text-align:center; display:flex; gap:4px; justify-content:center;">
+                    <td style="text-align:right">
+                    <strong>${PMCStore.formatNumber(row.qtyPerPallet)}</strong>
+                    </td>
+                    <td style="text-align:right">
+                   <span class="badge ${row.palletsAvailable > 0 ? 'badge-primary' : 'badge-danger'}">
+                   ${row.palletsAvailable} Plt
+                     </span>
+                  </td>
+                    <td style="text-align:center">${statusDisplay}</td>
+                  <td style="text-align:center">
+                  <div style="display:flex;gap:4px;justify-content:center;">
                       <button class="btn btn-secondary btn-sm" data-bc="${row.barcodeStart || ''}" data-bc-end="${row.barcodeEnd || ''}" data-mid="${row.mid || ''}" data-qty="${row.qtyPerPallet || ''}" data-mat="${row.material || ''}" data-date="${row.dateIn || ''}" onclick="if(window.BarcodePrinter) { window.BarcodePrinter.showModal({barcodeStart: this.dataset.bc, barcodeEnd: this.dataset.bcEnd, mid: this.dataset.mid, qty: this.dataset.qty, materialName: this.dataset.mat, dateIn: this.dataset.date}); } else { alert('BarcodePrinter not loaded'); }">Print</button>
                       <button class="btn btn-danger btn-sm action-del-btn" data-del-id="${row.id}">Hapus</button>
                     </td>
@@ -257,6 +299,14 @@ const WarehouseStockPage = (() => {
         wireFilter('flt-barcode', v => fBarcode = v);
         wireFilter('flt-mat', v => fMaterial = v);
         wireFilter('flt-sup', v => fSupplier = v);
+        const statusFilter = document.getElementById('flt-status');
+
+if (statusFilter) {
+  statusFilter.addEventListener('change', e => {
+    fStatus = e.target.value;
+    render();
+  });
+}
 
         // Checkbox bindings
         const chkAll = document.getElementById('chk-selectAll');

@@ -910,6 +910,10 @@
   .grid-4 { grid-template-columns: repeat(2, 1fr); }
 }
 @media (max-width: 767px) {
+  .grid-3, .grid-4 { grid-template-columns: repeat(2, 1fr); }
+  .grid-2 { grid-template-columns: 1fr; }
+}
+@media (max-width: 480px) {
   .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
 }
 
@@ -1314,9 +1318,10 @@
 
 /* ── Mobile Responsiveness for Components ── */
 @media (max-width: 767px) {
-  /* Tables */
+  /* Tables — scrollable horizontally */
   .table-container {
     border-radius: var(--radius-md);
+    -webkit-overflow-scrolling: touch; /* Smooth iOS scroll */
   }
   .data-table {
     font-size: var(--fs-sm);
@@ -1325,7 +1330,85 @@
     padding: var(--sp-2) var(--sp-3);
   }
 
-  /* Modals */
+  /* Stat Cards — compact for mobile */
+  .stat-card {
+    padding: var(--sp-3);
+    gap: var(--sp-3);
+  }
+  .stat-card-icon {
+    width: 36px;
+    height: 36px;
+    font-size: 1rem;
+  }
+  .stat-card-value {
+    font-size: var(--fs-lg);
+  }
+  .stat-card-label {
+    font-size: var(--fs-xs);
+  }
+
+  /* Delivery Truck — scale down for mobile */
+  .delivery-track {
+    height: 60px;
+    margin-bottom: var(--sp-3);
+  }
+  .track-endpoint svg {
+    width: 32px;
+    height: 28px;
+  }
+  .track-label {
+    font-size: 0.6rem;
+  }
+  .truck-svg {
+    width: 36px;
+    height: 24px;
+  }
+
+  /* Radial Progress Rings — smaller on mobile */
+  .radial-ring {
+    width: 80px;
+    height: 80px;
+  }
+  .radial-ring::before {
+    inset: 8px;
+  }
+  .radial-ring-value {
+    font-size: 1.1rem;
+  }
+  .radial-ring-label {
+    font-size: var(--fs-xs);
+  }
+
+  /* Toolbar / Filter — stack vertically */
+  .toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--sp-2);
+  }
+  .search-input {
+    min-width: unset;
+    max-width: 100%;
+    width: 100%;
+  }
+  .filter-select {
+    width: 100%;
+  }
+
+  /* Priority Grid — single column */
+  .priority-grid {
+    grid-template-columns: 1fr;
+  }
+
+  /* Buttons — touch friendly */
+  .btn {
+    min-height: 44px;
+    font-size: var(--fs-sm);
+  }
+  .btn-sm {
+    min-height: 36px;
+  }
+
+  /* Modals — fullscreen-like on mobile */
   .modal-overlay {
     padding: var(--sp-2);
   }
@@ -1348,17 +1431,17 @@
     flex: 1;
   }
 
-  /* Form Inputs */
+  /* Form Inputs — prevent iOS auto-zoom */
   .form-input {
-    min-height: 44px; /* Better touch target */
-    font-size: 16px; /* Prevents auto-zoom on iOS */
+    min-height: 44px;
+    font-size: 16px;
     padding: var(--sp-3);
   }
   .form-group {
     margin-bottom: var(--sp-3);
   }
 
-  /* Toasts */
+  /* Toasts — bottom of screen on mobile */
   .toast-container {
     top: auto;
     bottom: var(--sp-4);
@@ -1371,7 +1454,7 @@
     width: 100%;
   }
 
-  /* Action Bar */
+  /* Action Bar — stack buttons */
   .action-bar {
     flex-direction: column;
     gap: var(--sp-3);
@@ -1382,7 +1465,7 @@
     justify-content: center;
   }
 
-  /* Topbar Account */
+  /* Topbar Account — compact */
   .account-details {
     display: none;
   }
@@ -1397,5 +1480,64 @@
   }
   .btn-logout span {
     display: none; /* Hide text, keep icon */
+  }
+
+  /* Section headers — stack on mobile */
+  .section-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--sp-2);
+  }
+
+  /* Card headers — stack on mobile */
+  .card-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--sp-2);
+  }
+
+  /* Glass card padding */
+  .glass-card {
+    padding: var(--sp-3) !important;
+  }
+}
+
+/* Extra small devices (iPhone SE, etc.) */
+@media (max-width: 480px) {
+  #page-content {
+    padding: var(--sp-3);
+  }
+
+  .stat-card {
+    padding: var(--sp-2);
+    gap: var(--sp-2);
+  }
+  .stat-card-icon {
+    width: 30px;
+    height: 30px;
+    font-size: 0.85rem;
+  }
+  .stat-card-value {
+    font-size: var(--fs-md);
+  }
+
+  .radial-ring {
+    width: 65px;
+    height: 65px;
+  }
+  .radial-ring::before {
+    inset: 6px;
+  }
+  .radial-ring-value {
+    font-size: 0.9rem;
+  }
+
+  .delivery-track {
+    display: none; /* Hide truck animation on very small screens */
+  }
+
+  .data-table th, .data-table td {
+    padding: var(--sp-1) var(--sp-2);
+    font-size: 0.75rem;
   }
 }

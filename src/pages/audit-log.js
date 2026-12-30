@@ -58,7 +58,7 @@ const AuditLogPage = (() => {
       <div class="page-content">
         <div class="page-header" style="display:flex; justify-content:space-between; align-items:center;">
           <div>
-            <h2 class="page-title">🔍 Log Aktivitas (Traceability)</h2>
+            <h2 class="page-title">Log Aktivitas (Traceability)</h2>
             <p class="page-subtitle">Mencatat setiap aktivitas penting dalam sistem untuk keperluan audit dan keamanan.</p>
           </div>
           <div>

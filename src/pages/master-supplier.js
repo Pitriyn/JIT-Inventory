@@ -59,7 +59,7 @@ const MasterSupplierPage = (() => {
     const summaryRow = document.createElement('div');
     summaryRow.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:20px;';
     summaryRow.appendChild(StatCardComponent.create({
-      icon: '🏢', label: 'Total Supplier', value: PMCStore.supplierList.length,
+      icon: '', label: 'Total Supplier', value: PMCStore.supplierList.length,
       sub: 'Supplier terdaftar', color: 'rgba(108, 92, 231, 0.12)'
     }));
     page.appendChild(summaryRow);

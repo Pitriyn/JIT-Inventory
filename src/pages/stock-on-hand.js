@@ -49,7 +49,7 @@ const StockOnHandTransitPage = (() => {
       const block = bLayout.find(b => b.id === row.blockId || (row.rowId && b.rows.some(r => r.id === row.rowId)));
       if (block) {
         const r = block.rows.find(rx => rx.id === row.rowId);
-        if (r) bText = `B${block.blockNumber !== undefined ? block.blockNumber : block.id}.${r.rowNumber !== undefined ? r.rowNumber : r.id}`;
+        if (r) bText = `${block.blockCode !== undefined ? block.blockCode : block.id}.${r.rowNumber !== undefined ? r.rowNumber : r.id}`;
       }
       return { ...row, _blockText: bText };
     });
@@ -106,9 +106,9 @@ const StockOnHandTransitPage = (() => {
     const statsRow = document.getElementById('transit-stats-row');
     if (statsRow) {
       statsRow.replaceChildren(
-        StatCardComponent.create({ label: 'Total Batch Aktif', value: tInv.length, icon: '🏷️', color: 'rgba(108,92,231,0.12)', noAnim: !isNewPage }),
-        StatCardComponent.create({ label: 'Material Tersedia', value: matCount, icon: '📦', color: 'rgba(0,184,148,0.12)', noAnim: !isNewPage }),
-        StatCardComponent.create({ label: 'Total Pallet (Transit)', value: totalPallets, icon: '📋', color: 'rgba(253,203,110,0.12)', noAnim: !isNewPage })
+        StatCardComponent.create({ label: 'Total Batch Aktif', value: tInv.length, icon: '', color: 'rgba(108,92,231,0.12)', noAnim: !isNewPage }),
+        StatCardComponent.create({ label: 'Material Tersedia', value: matCount, icon: '', color: 'rgba(0,184,148,0.12)', noAnim: !isNewPage }),
+        StatCardComponent.create({ label: 'Total Pallet (Transit)', value: totalPallets, icon: '', color: 'rgba(253,203,110,0.12)', noAnim: !isNewPage })
       );
     }
 

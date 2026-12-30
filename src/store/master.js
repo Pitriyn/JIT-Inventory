@@ -77,8 +77,13 @@ import './core.js';
     { date: _tomorrow, line: 'B', skuId: 'SKU002', sh1: 300, sh2: 350, sh3: 250, status: 'pending' },
   ];
 
+  // In-flight request deduplication map
+  const _inflightMaster = {};
+
   // Master Data API Loader
   async function loadMasterDataFromAPI() {
+    if (_inflightMaster.master) return _inflightMaster.master;
+    _inflightMaster.master = (async () => {
     try {
       const endpoints = [
         PMCStore.safeFetch(`${PMCStore.API_BASE}/master/sku`),
@@ -143,8 +148,17 @@ import './core.js';
     } catch (err) {
       console.warn('⚠️ Error loading master data:', err);
     }
-    await PMCStore.loadWarehouseStockFromAPI();
-    await PMCStore.loadTransitLayoutFromAPI();
+    // Load warehouse stock and transit layout in PARALLEL (not serial)
+    try {
+      await Promise.all([
+        PMCStore.loadWarehouseStockFromAPI(),
+        PMCStore.loadTransitLayoutFromAPI()
+      ]);
+    } finally {
+      delete _inflightMaster.master;
+    }
+    })();
+    return _inflightMaster.master;
   }
 
   async function loadTransitLayoutFromAPI() {
@@ -155,7 +169,7 @@ import './core.js';
         if (layout && layout.length > 0) {
           PMCStore.blockLayout = layout.map(b => ({
             id: b.id,
-            blockNumber: b.blockNumber,
+            blockCode: b.blockCode,
             skuCategories: b.skuCategories || [],
             rows: (b.rows || []).map(r => ({
               id: r.id,
@@ -173,13 +187,17 @@ import './core.js';
     } catch (err) {
       console.warn('Error loading transit layout:', err);
     }
-    await PMCStore.loadTransitInfoFromAPI();
-    await PMCStore.loadActiveDeliveriesFromAPI();
-    await PMCStore.loadTransitOutboundPendingFromAPI();
-    await PMCStore.loadLineStockFromAPI();
-    await PMCStore.loadLineBarcodesFromAPI();
-    await PMCStore.loadPendingReturnsFromAPI();
+    // Load all dependent data in PARALLEL (was 6 sequential awaits = 6x latency)
+    await Promise.all([
+      PMCStore.loadTransitInfoFromAPI(),
+      PMCStore.loadActiveDeliveriesFromAPI(),
+      PMCStore.loadTransitOutboundPendingFromAPI(),
+      PMCStore.loadLineStockFromAPI(),
+      PMCStore.loadLineBarcodesFromAPI(),
+      PMCStore.loadPendingReturnsFromAPI()
+    ]);
   }
+
 
   // Load Warehouse (WMS) Stock from backend
   async function loadWarehouseStockFromAPI() {
@@ -220,22 +238,38 @@ import './core.js';
   }
 
   async function loadSchedulesFromAPI() {
+    if (_inflightMaster.schedules) return _inflightMaster.schedules;
+    _inflightMaster.schedules = (async () => {
     try {
       const res = await PMCStore.safeFetch(`${PMCStore.API_BASE}/schedule`);
       if (!res.ok) throw new Error('Failed to fetch PMCStore.schedules');
       const data = await res.json();
       if (data && data.length > 0) {
         // Map backend fields: sku_id -> skuId
-        PMCStore.schedules = data.map(s => ({
-          id: s.id,
-          date: typeof s.date === 'string' ? s.date.split('T')[0] : s.date,
-          line: s.line,
-          skuId: s.skuId || s.sku_id || s.skuCode || s.skuid,
-          sh1: s.sh1 || 0,
-          sh2: s.sh2 || 0,
-          sh3: s.sh3 || 0,
-          status: s.status || 'pending'
-        }));
+        PMCStore.schedules = data.map(s => {
+          let dateStr = s.date;
+          if (dateStr && typeof dateStr !== 'string') {
+            // Handle Date object
+            const d = new Date(dateStr);
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            dateStr = `${y}-${m}-${day}`;
+          } else if (dateStr && dateStr.includes('T')) {
+            dateStr = dateStr.split('T')[0];
+          }
+          
+          return {
+            id: s.id,
+            date: dateStr,
+            line: s.line,
+            skuId: s.skuId || s.sku_id || s.skuCode || s.skuid,
+            sh1: s.sh1 || 0,
+            sh2: s.sh2 || 0,
+            sh3: s.sh3 || 0,
+            status: s.status || 'pending'
+          };
+        });
       } else {
         // No data in DB yet, fallback to empty
         PMCStore.schedules = [];
@@ -247,7 +281,195 @@ import './core.js';
       console.warn('⚠️ Could not load PMCStore.schedules from API', err.message);
       PMCStore._schedulesLoaded = true;
       PMCStore.emit('scheduleChanged');
+    } finally {
+      delete _inflightMaster.schedules;
     }
+    })();
+    return _inflightMaster.schedules;
+  }
+
+  // ── LocalStorage Cache Key ──
+  const LS_INIT_KEY = 'pmc_dashboard_init_cache';
+  const LS_INIT_TS_KEY = 'pmc_dashboard_init_ts';
+
+  function _hydrateStoreFromInitData(data) {
+    // 1. Schedules
+    if (data.schedules && data.schedules.length > 0) {
+      PMCStore.schedules = data.schedules.map(s => {
+        let dateStr = s.date;
+        if (dateStr && typeof dateStr !== 'string') {
+          const d = new Date(dateStr);
+          dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        } else if (dateStr && dateStr.includes('T')) {
+          dateStr = dateStr.split('T')[0];
+        }
+        return {
+          id: s.id, date: dateStr, line: s.line,
+          skuId: s.skuId || s.sku_id || s.skuCode || s.skuid,
+          sh1: s.sh1 || 0, sh2: s.sh2 || 0, sh3: s.sh3 || 0,
+          status: s.status || 'pending'
+        };
+      });
+    } else {
+      PMCStore.schedules = [];
+    }
+    PMCStore._schedulesLoaded = true;
+    
+    // 2. Master Data
+    if (data.master) {
+      PMCStore.skuList = data.master.sku || [];
+      PMCStore.supplierList = data.master.supplier || [];
+      PMCStore.bomData = (data.master.bom || []).map(bomGroup => ({
+        skuId: bomGroup.skuId,
+        components: bomGroup.components.map(c => ({
+          id: c.id, name: c.materialName || c.name, oracleCode: c.oracleCode || '',
+          coefficient: parseFloat(c.coefficient) || 0, uom: c.uom,
+          rounding: c.rounding || 'ceiling', line: c.line || null,
+        }))
+      }));
+      PMCStore.linePerSku = data.master.lineSku || [];
+      const pMap = {};
+      (data.master.palletQty || []).forEach(p => { pMap[p.materialName] = p.qty; });
+      PMCStore.palletQtyMap = pMap;
+    }
+    
+    // 3. Layout & Warehouse
+    PMCStore.blockLayout = (data.transitLayout || []).map(b => {
+      let parsedSkuCats = b.skuCategories || [];
+      if (typeof parsedSkuCats === 'string') {
+        try { parsedSkuCats = JSON.parse(parsedSkuCats); } catch(e) { parsedSkuCats = []; }
+      }
+      if (!Array.isArray(parsedSkuCats)) parsedSkuCats = [];
+      
+      return {
+      id: b.id, blockCode: b.blockCode, skuCategories: parsedSkuCats,
+      rows: (b.blockRows || b.rows || []).map(r => {
+        let parsedLines = [];
+        if (typeof r.assignedLines === 'string') {
+           try { parsedLines = JSON.parse(r.assignedLines); } catch(e) { parsedLines = [r.assignedLines]; }
+        } else if (Array.isArray(r.assignedLines)) {
+           parsedLines = r.assignedLines;
+        }
+        return {
+          id: r.id, rowNumber: r.rowNumber, maxPallets: r.maxPallets,
+          material: r.materialName || '', assignedLines: parsedLines,
+          lines: parsedLines, isFlexible: r.isFlexible || false
+        };
+      })
+      };
+    });
+    PMCStore.warehouseInventory = (data.warehouseStock || []).map(item => ({
+      ...item, material: item.materialName, supplier: item.supplierName,
+      barcodeStart: item.barcode, barcodeEnd: item.barcode,
+    }));
+    if (data.warehouseCounters) {
+       PMCStore._barcodeCounter = data.warehouseCounters.barcodeCounter || 0;
+       PMCStore._midCounter = data.warehouseCounters.midCounter || 0;
+    }
+    
+    // 4. Transit Info
+    if (data.transitInfo) {
+      PMCStore.transitInfoCache = data.transitInfo;
+      PMCStore.transitStock = {};
+      if (data.transitInfo.blocks) {
+         data.transitInfo.blocks.forEach(b => {
+           PMCStore.transitStock[b.id] = {};
+           b.rows.forEach(r => {
+             PMCStore.transitStock[b.id][r.id] = { material: r.material, qty: r.qty, pcs: r.pcs || (r.qty * (PMCStore.getPalletQty(r.material) || 1)) };
+           });
+         });
+      }
+    }
+    
+    // usedBarcodes
+    (data.usedBarcodes || []).forEach(b => PMCStore.usedBarcodes.add(b.barcode));
+    
+    // transitInventory
+    PMCStore.transitInventory = (data.transitInventory || []).map(d => ({
+      ...d, material: d.materialName, rowId: d.blockRowId
+    }));
+    
+    // 5. Deliveries & Others
+    PMCStore.activeDeliveries = (data.activeDeliveries || []).map(d => ({
+      ...d,
+      items: (d.items || []).map(i => ({ ...i, material: i.materialName }))
+    }));
+    PMCStore.lineStock = data.lineStock || [];
+    PMCStore.pendingReturns = data.pendingReturns || [];
+    
+    // Emit events
+    ['scheduleChanged', 'skuChanged', 'supplierChanged', 'bomChanged', 'linePerSkuChanged', 'palletQtyChanged', 'layoutChanged', 'warehouseStockChanged', 'transitChanged', 'activeDeliveryChanged', 'lineStockChanged'].forEach(e => PMCStore.emit(e));
+
+    return { stats: data.stats, daily: data.dailyProduction, recent: data.recentSchedules };
+  }
+
+  async function _fetchAndCacheInitData() {
+    try {
+      const t0 = performance.now();
+      const res = await PMCStore.safeFetch(`${PMCStore.API_BASE}/dashboard/init`);
+      if (!res.ok) throw new Error('Failed to load init data');
+      const data = await res.json();
+      console.log(`🌐 API /dashboard/init fetched in ${Math.round(performance.now() - t0)}ms`);
+      
+      // Save to localStorage for instant next load
+      try {
+        localStorage.setItem(LS_INIT_KEY, JSON.stringify(data));
+        localStorage.setItem(LS_INIT_TS_KEY, String(Date.now()));
+      } catch (e) {
+        // localStorage full — clear and skip
+        try { localStorage.removeItem(LS_INIT_KEY); } catch(_) {}
+      }
+      
+      return _hydrateStoreFromInitData(data);
+    } catch (err) {
+      console.error('Error in _fetchAndCacheInitData:', err);
+      throw err;
+    } finally {
+      delete _inflightMaster.init;
+    }
+  }
+
+  async function loadDashboardInitFromAPI(skipBackgroundRefresh = false) {
+    if (_inflightMaster.init) return _inflightMaster.init;
+
+    // ═══════════════════════════════════════════════════════════════
+    // STALE-WHILE-REVALIDATE (SWR):
+    // Serve cached data INSTANTLY (<100ms) from localStorage,
+    // then refresh from API in background.
+    // First load = slow (API). All subsequent loads = INSTANT.
+    // ═══════════════════════════════════════════════════════════════
+    try {
+      const cachedJson = localStorage.getItem(LS_INIT_KEY);
+      const cachedTs = parseInt(localStorage.getItem(LS_INIT_TS_KEY) || '0');
+      const cacheAge = Date.now() - cachedTs;
+      
+      if (cachedJson && cacheAge < 600_000) { // Cache valid 10 menit
+        const t0 = performance.now();
+        const cachedData = JSON.parse(cachedJson);
+        const result = _hydrateStoreFromInitData(cachedData);
+        console.log(`⚡ Dashboard INSTANT from cache in ${Math.round(performance.now() - t0)}ms (age: ${Math.round(cacheAge/1000)}s)`);
+        
+        // Background refresh — silent, non-blocking
+        if (!skipBackgroundRefresh) {
+          setTimeout(() => {
+            _fetchAndCacheInitData().then(() => {
+              console.log('🔄 Background refresh complete');
+              if (window.location.hash.startsWith('#/dashboard') || window.location.hash === '' || window.location.hash === '#/') {
+                PMCStore.emit('data_sync_required', { source: 'background_refresh' });
+              }
+            }).catch(err => console.warn('Background refresh failed:', err.message));
+          }, 500);
+        }
+        
+        return result;
+      }
+    } catch (e) {
+      console.warn('Cache read failed, falling back to API:', e.message);
+    }
+    
+    // No cache or expired — fetch from API directly
+    _inflightMaster.init = _fetchAndCacheInitData();
+    return _inflightMaster.init;
   }
 
 // Auto-Exports
@@ -259,4 +481,5 @@ import './core.js';
   PMCStore.loadWarehouseStockFromAPI = loadWarehouseStockFromAPI;
   PMCStore.loadWarehouseCountersFromAPI = loadWarehouseCountersFromAPI;
   PMCStore.loadSchedulesFromAPI = loadSchedulesFromAPI;
+  PMCStore.loadDashboardInitFromAPI = loadDashboardInitFromAPI;
 })(window.PMCStore);

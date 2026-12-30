@@ -122,8 +122,12 @@ const Router = (() => {
       `;
     }
 
-    // Update sidebar active state
-    SidebarComponent.render();
+    // Update sidebar active state (avoid full re-render to prevent Android glitches)
+    if (typeof SidebarComponent.updateActiveState === 'function') {
+      SidebarComponent.updateActiveState();
+    } else {
+      SidebarComponent.render();
+    }
 
     // If loaded inside an iframe (like the TV screensaver), hide the layout
     if (window.self !== window.top) {

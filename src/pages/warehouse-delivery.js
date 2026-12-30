@@ -103,7 +103,7 @@ const WarehouseDeliveryPage = (() => {
 
       const titleSec = document.createElement('div');
       titleSec.innerHTML = `
-        <h2 class="page-title">🚚 Request Pengiriman (Gudang -> Produksi)</h2>
+        <h2 class="page-title">Request Pengiriman (Gudang -> Produksi)</h2>
         <p class="page-subtitle">Scan item untuk mempersiapkan pengiriman material ke area transit produksi</p>
       `;
 

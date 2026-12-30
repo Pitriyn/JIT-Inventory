@@ -1,0 +1,314 @@
+/* =========================================================
+   PMC TRANSIT / INFO DISTRIBUSI
+   Red + White Corporate WMS Style
+   ========================================================= */
+
+/* =========================================================
+   PAGE SCOPE
+   Hanya aktif pada halaman yang memiliki priority-grid
+   ========================================================= */
+
+#page-content:has(#priority-grid-container) {
+  background: #f7f8fa !important;
+  color: #1f2937 !important;
+  padding: 0 !important;
+}
+
+/* Semua section pada halaman Transit */
+
+#page-content:has(#priority-grid-container) .section,
+#page-content:has(#priority-grid-container) .glass-card {
+  background: #ffffff !important;
+  border: 1px solid #e5e7eb !important;
+  border-radius: 14px !important;
+
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.05) !important;
+
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* =========================================================
+   JUDUL / HEADER TRANSIT
+   ========================================================= */
+
+#page-content:has(#priority-grid-container) h1,
+#page-content:has(#priority-grid-container) h2,
+#page-content:has(#priority-grid-container) h3 {
+  color: #111827 !important;
+}
+
+#page-content:has(#priority-grid-container) h1 {
+  font-size: 28px !important;
+  font-weight: 700 !important;
+}
+
+#page-content:has(#priority-grid-container) h3 {
+  font-size: 18px !important;
+  font-weight: 700 !important;
+}
+
+/* Judul  */
+
+#page-content:has(#priority-grid-container) .section-title {
+  color: #111827 !important;
+}
+
+/* =========================================================
+   TEKS
+   ========================================================= */
+
+#page-content:has(#priority-grid-container) p,
+#page-content:has(#priority-grid-container) span {
+  color: #6b7280;
+}
+
+#page-content:has(#priority-grid-container) h1 span,
+#page-content:has(#priority-grid-container) h2 span,
+#page-content:has(#priority-grid-container) h3 span {
+  color: inherit;
+}
+
+/* =========================================================
+   RADIAL SHIFT
+   ========================================================= */
+
+#page-content:has(#priority-grid-container) .radial-ring-container {
+  min-width: 150px !important;
+  padding: 14px !important;
+
+  background: #ffffff !important;
+  border: 1px solid #e5e7eb !important;
+  border-radius: 14px !important;
+
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.04) !important;
+}
+
+#page-content:has(#priority-grid-container) .radial-ring {
+  box-shadow: none !important;
+}
+
+#page-content:has(#priority-grid-container) .radial-ring-value {
+  color: #111827 !important;
+  text-shadow: none !important;
+  font-weight: 700 !important;
+}
+
+#page-content:has(#priority-grid-container) .radial-ring-label {
+  color: #b91c1c !important;
+  text-shadow: none !important;
+  font-weight: 700 !important;
+}
+
+/* =========================================================
+   PRIORITY REQUEST
+   ========================================================= */
+
+#page-content:has(#priority-grid-container) .priority-grid {
+  display: grid !important;
+
+  grid-template-columns:
+    repeat(auto-fit, minmax(250px, 1fr)) !important;
+
+  gap: 14px !important;
+}
+
+#page-content:has(#priority-grid-container) .priority-card {
+  min-height: 135px !important;
+
+  padding: 18px !important;
+
+  background: #ffffff !important;
+
+  border: 1px solid #e5e7eb !important;
+  border-left: 4px solid #b91c1c !important;
+
+  border-radius: 12px !important;
+
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.05) !important;
+
+  transition:
+    transform .2s ease,
+    box-shadow .2s ease,
+    border-color .2s ease !important;
+}
+
+#page-content:has(#priority-grid-container) .priority-card:hover {
+  transform: translateY(-2px) !important;
+
+  border-color: #fecaca !important;
+
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08) !important;
+}
+
+/* Status */
+
+#page-content:has(#priority-grid-container) .priority-card--safe {
+  border-left-color: #16a34a !important;
+}
+
+#page-content:has(#priority-grid-container) .priority-card--warning {
+  border-left-color: #d97706 !important;
+}
+
+#page-content:has(#priority-grid-container) .priority-card--kritis {
+  border-left-color: #dc2626 !important;
+}
+
+/* Status text */
+
+#page-content:has(#priority-grid-container) .priority-status {
+  display: inline-flex !important;
+
+  padding: 5px 9px !important;
+
+  border-radius: 999px !important;
+
+  font-size: 10px !important;
+  font-weight: 700 !important;
+
+  background: #fef2f2 !important;
+  color: #b91c1c !important;
+}
+
+#page-content:has(#priority-grid-container) .priority-status--warning {
+  background: #fff7ed !important;
+  color: #c2410c !important;
+}
+
+#page-content:has(#priority-grid-container) .priority-status--kritis {
+  background: #fef2f2 !important;
+  color: #b91c1c !important;
+}
+
+#page-content:has(#priority-grid-container) .priority-material {
+  margin-top: 12px !important;
+
+  color: #111827 !important;
+
+  font-size: 15px !important;
+  font-weight: 700 !important;
+}
+
+#page-content:has(#priority-grid-container) .priority-details,
+#page-content:has(#priority-grid-container) .priority-footer {
+  color: #6b7280 !important;
+  font-size: 12px !important;
+}
+
+#page-content:has(#priority-grid-container) .priority-block-badge {
+  background: #f9fafb !important;
+
+  border: 1px solid #e5e7eb !important;
+
+  color: #6b7280 !important;
+
+  border-radius: 6px !important;
+
+  padding: 3px 7px !important;
+}
+
+/* =========================================================
+   DELIVERY / DISTRIBUTION CARD
+   ========================================================= */
+
+#page-content:has(#priority-grid-container) .delivery-track {
+  background: #ffffff !important;
+}
+
+#page-content:has(#priority-grid-container) .track-label {
+  color: #374151 !important;
+}
+
+#page-content:has(#priority-grid-container) .live-pulse {
+  background: #b91c1c !important;
+  box-shadow: 0 0 0 4px #fee2e2 !important;
+}
+
+/* =========================================================
+   PROGRESS BAR
+   ========================================================= */
+
+#page-content:has(#priority-grid-container) [id="delivery-widget-bar"] {
+  background: #b91c1c !important;
+}
+
+#page-content:has(#priority-grid-container) [id="delivery-widget-progress"] {
+  color: #b91c1c !important;
+  text-shadow: none !important;
+}
+
+/* =========================================================
+   BUTTON / LINK
+   ========================================================= */
+
+#page-content:has(#priority-grid-container) button {
+  border-radius: 8px !important;
+}
+
+#page-content:has(#priority-grid-container) a {
+  color: #b91c1c !important;
+}
+
+#page-content:has(#priority-grid-container) .btn-primary {
+  background: #b91c1c !important;
+  border-color: #b91c1c !important;
+  color: #ffffff !important;
+}
+
+/* =========================================================
+   TABLE
+   ========================================================= */
+
+#page-content:has(#priority-grid-container) table {
+  width: 100% !important;
+
+  border-collapse: collapse !important;
+
+  background: #ffffff !important;
+}
+
+#page-content:has(#priority-grid-container) thead th {
+  padding: 12px 14px !important;
+
+  background: #f9fafb !important;
+
+  color: #6b7280 !important;
+
+  border-bottom: 1px solid #e5e7eb !important;
+
+  font-size: 11px !important;
+  font-weight: 700 !important;
+
+  text-transform: uppercase !important;
+}
+
+#page-content:has(#priority-grid-container) tbody td {
+  padding: 13px 14px !important;
+
+  color: #374151 !important;
+
+  border-bottom: 1px solid #f1f3f5 !important;
+
+  font-size: 13px !important;
+}
+
+#page-content:has(#priority-grid-container) tbody tr:hover td {
+  background: #fef2f2 !important;
+}
+
+/* =========================================================
+   RESPONSIVE
+   ========================================================= */
+
+@media (max-width: 800px) {
+
+  #page-content:has(#priority-grid-container) .priority-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  #page-content:has(#priority-grid-container) .radial-ring-container {
+    min-width: 120px !important;
+  }
+
+}

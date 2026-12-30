@@ -1,5 +1,7 @@
 /* ===== Modal Component ===== */
 const ModalComponent = (() => {
+  let escHandler = null;
+
   function open({ title, body, onSave, saveText = 'Simpan', width }) {
     close(); // close any existing modal
 
@@ -56,11 +58,15 @@ const ModalComponent = (() => {
     }, 100);
 
     // ESC key
-    const escHandler = (e) => { if (e.key === 'Escape') { close(); document.removeEventListener('keydown', escHandler); } };
+    escHandler = (e) => { if (e.key === 'Escape') close(); };
     document.addEventListener('keydown', escHandler);
   }
 
   function close() {
+    if (escHandler) {
+      document.removeEventListener('keydown', escHandler);
+      escHandler = null;
+    }
     const root = document.getElementById('modal-root');
     root.innerHTML = '';
   }

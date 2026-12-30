@@ -1,12 +1,20 @@
-/// <reference types="node" />
-import { defineConfig } from "drizzle-kit";
 import "dotenv/config";
+import { defineConfig } from "drizzle-kit";
 
 export default defineConfig({
-  out: "./src/db/migrations",
-  schema: "./src/db/schema/index.ts",
-  dialect: "postgresql",
+  out: "./drizzle",
+  schema: "./src/db/schema.ts",
+  dialect: "mssql",
+
   dbCredentials: {
-    url: process.env.DATABASE_URL!,
+    server: "localhost",
+    port: 1433,
+    database: "pmc_jit_local",
+    user: "pmc_app",
+    password: "PmcApp@2026#Strong",
+    options: {
+      encrypt: false,
+      trustServerCertificate: true,
+    },
   },
 });

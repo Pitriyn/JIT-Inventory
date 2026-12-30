@@ -271,7 +271,7 @@ const ProduksiOutboundPage = (() => {
           option.value = row.id;
           option.style.background = '#1a1a2e';
           option.style.color = '#fff';
-          option.textContent = `B${block.blockNumber}.${row.rowNumber}${flexLabel}${matLabel} - Sisa ${sisa} Slot`;
+          option.textContent = `${block.blockCode}.${row.rowNumber}${flexLabel}${matLabel} - Sisa ${sisa} Slot`;
           targetSelect.appendChild(option);
         });
       });
@@ -672,7 +672,7 @@ const ProduksiOutboundPage = (() => {
         if (tInfo && tInfo.blocks) {
           for (const b of tInfo.blocks) {
             const row = (b.rows || []).find(r => r.id === targetVal);
-            if (row) { targetLabel = `B${b.blockNumber}.${row.rowNumber}${row.isFlexible ? ' [SLOW]' : ''}`; break; }
+            if (row) { targetLabel = `${b.blockCode}.${row.rowNumber}${row.isFlexible ? ' [SLOW]' : ''}`; break; }
           }
         }
       }

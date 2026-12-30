@@ -36,7 +36,7 @@ const TransitAnomalyReportPage = (() => {
     if (!tbody) return;
 
     if (!data || data.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:20px; color:var(--success-color); font-weight:bold;">🎉 Tidak ada anomali lupa scan saat ini. Semua data tersinkronisasi.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding:20px; color:var(--success-color); font-weight:bold;">Tidak ada anomali lupa scan saat ini. Semua data tersinkronisasi.</td></tr>';
       return;
     }
 
@@ -86,12 +86,12 @@ const TransitAnomalyReportPage = (() => {
       <div class="page-content">
         <div class="page-header" style="display:flex; justify-content:space-between; align-items:center; background: linear-gradient(135deg, rgba(239, 68, 68, 0.15) 0%, rgba(20, 20, 40, 0) 100%); padding: var(--sp-6); border-radius: var(--radius-lg); border: 1px solid rgba(239, 68, 68, 0.2); margin-bottom: var(--sp-6); box-shadow: 0 10px 30px rgba(0,0,0,0.2);">
           <div>
-            <h2 class="page-title" style="font-size:2rem; font-weight:800; background: linear-gradient(to right, #f87171, #fca5a5); -webkit-background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5)); margin-bottom: 8px;">⚠️ Laporan Anomali Transit</h2>
+            <h2 class="page-title" style="font-size:2rem; font-weight:800; background: linear-gradient(to right, #f87171, #fca5a5); -webkit-background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5)); margin-bottom: 8px;">Laporan Anomali Transit</h2>
             <p class="page-subtitle" style="color:var(--text-secondary); max-width:700px; line-height:1.5;">Deteksi pintar material yang tertahan di Transit melebihi batas waktu (3 Jam), disilangkan dengan data Hasil Produksi (BPP) untuk mencegah salah deteksi akibat mesin mati (trouble).</p>
           </div>
           <div>
             <button id="btn-refresh-anomaly" class="btn btn-secondary" style="display:flex; align-items:center; gap:8px;">
-              <span>🔄</span> Refresh Data
+              <span></span> Refresh Data
             </button>
           </div>
         </div>
@@ -99,7 +99,7 @@ const TransitAnomalyReportPage = (() => {
         <div class="glass-card" style="padding: 0; overflow:hidden;">
           <div style="padding: var(--sp-4); border-bottom: 1px solid rgba(255,255,255,0.05); display:flex; justify-content:space-between; align-items:center; background:rgba(0,0,0,0.2);">
             <h3 style="font-weight:700; font-size:1.1rem; display:flex; align-items:center; gap:8px;">
-              <span style="color:var(--accent-color);">📋</span> Detail Potensi Lupa Scan
+              <span style="color:var(--accent-color);"></span> Detail Potensi Lupa Scan
             </h3>
             <div style="font-size:0.85rem; color:var(--text-secondary);">
               <span style="display:inline-block; width:10px; height:10px; border-radius:50%; background:var(--danger-color); margin-right:4px;"></span> Lupa Scan (Ada Produksi)

@@ -19,7 +19,7 @@ const DistributionHourlyPage = (() => {
       container.innerHTML = `
         <div style="display:flex; align-items:center; justify-content:center; height:400px; color:var(--text-muted); flex-direction:column; gap:var(--sp-4);">
           <div class="spinner"></div>
-          <p>🕐 Menyusun jadwal distribusi per jam dari database...</p>
+          <p>Menyusun jadwal distribusi per jam dari database...</p>
         </div>
       `;
     } else {
@@ -265,7 +265,7 @@ const DistributionHourlyPage = (() => {
     rSection.style.marginTop = 'var(--sp-6)';
     const rHeader = document.createElement('div');
     rHeader.className = 'section-header';
-    rHeader.innerHTML = '<h3 class="section-title">📦 Ringkasan Total Qty per Shift</h3>';
+    rHeader.innerHTML = '<h3 class="section-title">Ringkasan Total Qty per Shift</h3>';
     rSection.appendChild(rHeader);
 
     const rGrid = document.createElement('div');

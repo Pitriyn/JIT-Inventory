@@ -44,7 +44,7 @@ const TvDashboardPage = (() => {
     (transitInfo.blocks || []).forEach(b => {
       b.rows.forEach(r => {
         if (r.id === targetBlockRowId) {
-          block = b.blockNumber !== undefined ? b.blockNumber : b.id;
+          block = b.blockCode !== undefined ? b.blockCode : b.id;
           row = r.rowNumber !== undefined ? r.rowNumber : r.id;
         }
       });
@@ -62,13 +62,13 @@ const TvDashboardPage = (() => {
       const now = new Date();
       const mins = now.getHours() * 60 + now.getMinutes();
       const currentShift = ShiftConfig.detectCurrentShift(dateStr, mins);
-      
+
       const deliveries = PMCStore.activeDeliveries || [];
-      
+
       deliveries.forEach(d => {
         // Abaikan jam/shift, tampilkan semua yang statusnya 'preparing' atau 'delivering'
         if (d.status === 'preparing' || d.status === 'delivering') {
-          
+
           // Hitung progres untuk menentukan apakah proses masih aktif
           let totalReq = 0;
           let totalReceived = 0;
@@ -89,7 +89,7 @@ const TvDashboardPage = (() => {
           });
 
           const isFullyDone = (totalReq > 0 && totalReceived >= totalReq);
-          
+
           // JIKA GRUP SUDAH SELESAI SEMUA, ABAIKAN (JANGAN TAMPILKAN)
           if (isFullyDone) return;
 
@@ -135,7 +135,7 @@ const TvDashboardPage = (() => {
         const spbList = await res.json();
         spbList.forEach(spb => {
           if (spb.status === 'completed') return;
-          
+
           let pendingCountInSpb = 0;
 
           (spb.items || []).forEach(item => {
@@ -173,7 +173,7 @@ const TvDashboardPage = (() => {
       if (a.isReceived !== b.isReceived) {
         return a.isReceived ? 1 : -1;
       }
-      
+
       if (!a.timestamp || !b.timestamp) return 0;
       return new Date(b.timestamp) - new Date(a.timestamp);
     });
@@ -201,7 +201,7 @@ const TvDashboardPage = (() => {
           <iframe id="tv-screensaver-iframe" src="about:blank" style="width:100%; height:100%; border:none;"></iframe>
       </div>
       <div id="tv-root" style="
-        width:100vw; height:100vh; 
+        width:100vw; height:100vh;
         background: #060610;
         display:flex; flex-direction:column;
         font-family: 'Outfit', 'Inter', sans-serif;
@@ -219,8 +219,8 @@ const TvDashboardPage = (() => {
           <div style="display:flex; align-items:center; gap:16px;">
             <span style="font-size:2rem;">📦</span>
             <div>
-              <div style="font-size:1.6rem; font-weight:900; 
-                background: linear-gradient(90deg, #a8c0ff, #3f2b96); 
+              <div style="font-size:1.6rem; font-weight:900;
+                background: linear-gradient(90deg, #a8c0ff, #3f2b96);
                 -webkit-background-clip: text; -webkit-text-fill-color: transparent;
                 letter-spacing: 1px;">KEDATANGAN BARANG — TRANSIT</div>
               <div style="font-size:0.85rem; color:rgba(255,255,255,0.35);">Panduan penempatan barang ke blok tujuan</div>
@@ -235,7 +235,7 @@ const TvDashboardPage = (() => {
 
         <!-- Main Split: Left List + Right Map -->
         <div style="flex:1; display:flex; overflow:hidden;">
-          
+
           <!-- LEFT: Daftar Antrean (60%) -->
           <div style="flex:0 0 58%; display:flex; flex-direction:column; border-right: 2px solid rgba(108,92,231,0.15);">
             <!-- Table Header -->
@@ -325,7 +325,7 @@ const TvDashboardPage = (() => {
       await PMCStore.loadTransitInfoFromAPI(); // Refresh usedBarcodes!
       const { items, hasActiveProcess } = await fetchPendingInbound();
       lastItems = items;
-      
+
       // Jika tidak ada data transit (items) DAN tidak ada proses aktif di gudang (request/loading)
       if (items.length === 0 && !hasActiveProcess) {
         if (!isScreensaverActive) {
@@ -344,19 +344,19 @@ const TvDashboardPage = (() => {
   function startScreensaver() {
     isScreensaverActive = true;
     currentScreenIdx = 0;
-    
+
     const scContainer = document.getElementById('tv-screensaver-container');
     const scIframe = document.getElementById('tv-screensaver-iframe');
     const tvRoot = document.getElementById('tv-root');
-    
+
     if (scContainer && scIframe && tvRoot) {
       scContainer.style.display = 'block';
       tvRoot.style.display = 'none';
-      
+
       const loadStep = () => {
         const step = screensaverSequence[currentScreenIdx];
         scIframe.src = window.location.origin + window.location.pathname + step.url;
-        
+
         scIframe.onload = () => {
           if (step.id === 'rings') {
             let attempts = 0;
@@ -376,7 +376,7 @@ const TvDashboardPage = (() => {
           }
         };
       };
-      
+
       loadStep();
       screensaverTimer = setInterval(() => {
         currentScreenIdx = (currentScreenIdx + 1) % screensaverSequence.length;
@@ -391,13 +391,13 @@ const TvDashboardPage = (() => {
       clearInterval(screensaverTimer);
       screensaverTimer = null;
     }
-    
+
     const scContainer = document.getElementById('tv-screensaver-container');
     const tvRoot = document.getElementById('tv-root');
     if (scContainer && tvRoot) {
       scContainer.style.display = 'none';
       tvRoot.style.display = 'flex';
-      
+
       const scIframe = document.getElementById('tv-screensaver-iframe');
       if (scIframe) scIframe.src = 'about:blank';
     }
@@ -430,7 +430,6 @@ const TvDashboardPage = (() => {
     // Prevent flicker: Check if content actually changed
     const contentHash = JSON.stringify(page.map(it => ({ b: it.barcode, r: it.isReceived, s: it.displayStatus })));
     if (body.getAttribute('data-hash') === contentHash) {
-      // Just update footer/page info if needed
       if (pageInfo) pageInfo.textContent = totalPages > 1 ? `Hal ${currentPage+1}/${totalPages}` : '';
       if (totalInfo) totalInfo.textContent = `📦 ${items.length} palet`;
       return;
@@ -442,10 +441,10 @@ const TvDashboardPage = (() => {
       const num = start + idx + 1;
       const isManual = item.type === 'manual';
       const isReceived = item.isReceived;
-      
+
       const rowOpacity = isReceived ? '0.4' : '1';
       const bg = idx % 2 === 0 ? 'rgba(255,255,255,0.015)' : 'rgba(0,0,0,0.1)';
-      
+
       const tag = isManual
         ? '<span style="background:rgba(168,85,247,0.25);color:#c4b5fd;padding:2px 6px;border-radius:4px;font-size:0.65rem;font-weight:700;">SPB</span>'
         : '';
@@ -453,7 +452,7 @@ const TvDashboardPage = (() => {
       const statusColor = item.displayStatus === 'Loading' ? '#fbbf24' : (item.displayStatus === 'Wait' ? '#a0aec0' : '#10b981');
       const statusLabel = item.displayStatus || (isManual ? 'Manual' : 'Otw');
 
-      const statusContent = isReceived 
+      const statusContent = isReceived
         ? `<span style="font-size:1.8rem; color:#22c55e; animation: tvTickPulse 1.5s infinite alternate;">&#10004;</span>`
         : `<span style="font-size:0.7rem; font-weight:800; padding:4px 10px; border-radius:6px; background:rgba(0,0,0,0.3); color:${statusColor}; border:1px solid ${statusColor}; text-transform:uppercase;">${statusLabel}</span>`;
 
@@ -531,7 +530,7 @@ const TvDashboardPage = (() => {
 
     let html = '';
     layout.forEach(block => {
-      const bNum = block.blockNumber || block.id;
+      const bNum = block.blockCode || block.id;
       const bp = pendingByBlock[block.id];
       const hasPending = bp && bp.count > 0;
 
@@ -563,8 +562,8 @@ const TvDashboardPage = (() => {
             ${rHasPending ? 'animation:tvGlow 2s ease-in-out infinite;' : ''}
           ">
             <span style="font-size:0.6rem; color:${rColor}; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:90px;" title="${row.material}">${matShort}</span>
-            ${rHasPending 
-              ? `<span style="background:rgba(251,191,36,0.3);color:#fbbf24;font-size:0.6rem;font-weight:900;padding:1px 5px;border-radius:3px;white-space:nowrap;">🚚 ${rowPending.length}</span>` 
+            ${rHasPending
+              ? `<span style="background:rgba(251,191,36,0.3);color:#fbbf24;font-size:0.6rem;font-weight:900;padding:1px 5px;border-radius:3px;white-space:nowrap;">🚚 ${rowPending.length}</span>`
               : ''}
           </div>`;
       });

@@ -1,0 +1,223 @@
+/* =========================================================
+   PMC SPB MANUAL
+   Red + White Corporate Style
+   ========================================================= */
+
+/* PAGE */
+#page-content {
+  --spb-red: #b91c1c;
+  --spb-red-dark: #991b1b;
+  --spb-red-light: #fef2f2;
+  --spb-border: #e5e7eb;
+  --spb-text: #111827;
+  --spb-muted: #6b7280;
+}
+
+/* Card utama SPB */
+#page-content .pmc-spb-card,
+#page-content .spb-card {
+  background: #ffffff !important;
+  border: 1px solid #e5e7eb !important;
+  border-radius: 14px !important;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Judul */
+#page-content .pmc-spb-card h1,
+#page-content .pmc-spb-card h2,
+#page-content .spb-card h1,
+#page-content .spb-card h2 {
+  color: #111827 !important;
+}
+
+/* Judul SPB Manual */
+#page-content h1 {
+  color: #111827 !important;
+}
+
+/* Teks deskripsi */
+#page-content .pmc-spb-card p,
+#page-content .spb-card p {
+  color: #6b7280 !important;
+}
+
+/* Header section */
+#page-content .spb-header {
+  background: #ffffff !important;
+  border: 1px solid #e5e7eb !important;
+  border-radius: 14px !important;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05) !important;
+}
+
+/* Icon header */
+#page-content .spb-header-icon {
+  background: #fef2f2 !important;
+  color: #b91c1c !important;
+  border: 1px solid #fee2e2 !important;
+}
+
+/* Tombol utama */
+#page-content .spb-primary-btn,
+#page-content .btn-spb-primary {
+  background: #b91c1c !important;
+  border: 1px solid #b91c1c !important;
+  color: #ffffff !important;
+  border-radius: 8px !important;
+  font-weight: 700 !important;
+  box-shadow: 0 4px 10px rgba(185, 28, 28, 0.15) !important;
+}
+
+#page-content .spb-primary-btn:hover,
+#page-content .btn-spb-primary:hover {
+  background: #991b1b !important;
+  border-color: #991b1b !important;
+}
+
+/* Empty state */
+#page-content .spb-empty-state {
+  min-height: 260px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+
+  padding: 35px !important;
+
+  background: #ffffff !important;
+  border: 1px dashed #d1d5db !important;
+  border-radius: 14px !important;
+
+  box-shadow: none !important;
+}
+
+/* Empty state icon */
+#page-content .spb-empty-icon {
+  width: 58px !important;
+  height: 58px !important;
+
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+
+  margin-bottom: 16px !important;
+
+  background: #fef2f2 !important;
+  border: 1px solid #fee2e2 !important;
+  border-radius: 12px !important;
+
+  color: #b91c1c !important;
+}
+
+/* Empty state title */
+#page-content .spb-empty-state h2,
+#page-content .spb-empty-state h3 {
+  margin: 0 0 8px !important;
+
+  color: #111827 !important;
+  font-size: 20px !important;
+  font-weight: 700 !important;
+}
+
+/* Empty state text */
+#page-content .spb-empty-state p {
+  max-width: 520px !important;
+
+  margin: 0 !important;
+
+  color: #6b7280 !important;
+
+  font-size: 13px !important;
+  text-align: center !important;
+}
+
+/* Form */
+#page-content .spb-form {
+  background: #ffffff !important;
+  border: 1px solid #e5e7eb !important;
+  border-radius: 14px !important;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05) !important;
+}
+
+/* Label */
+#page-content .spb-form label {
+  color: #374151 !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+}
+
+/* Input */
+#page-content .spb-form input,
+#page-content .spb-form select,
+#page-content .spb-form textarea {
+  background: #ffffff !important;
+  border: 1px solid #d1d5db !important;
+  border-radius: 8px !important;
+
+  color: #1f2937 !important;
+
+  outline: none !important;
+}
+
+#page-content .spb-form input:focus,
+#page-content .spb-form select:focus,
+#page-content .spb-form textarea:focus {
+  border-color: #b91c1c !important;
+  box-shadow: 0 0 0 3px rgba(185, 28, 28, 0.10) !important;
+}
+
+/* Table */
+#page-content .spb-form table {
+  width: 100% !important;
+  border-collapse: collapse !important;
+  background: #ffffff !important;
+}
+
+#page-content .spb-form th {
+  padding: 12px !important;
+
+  background: #f9fafb !important;
+
+  color: #6b7280 !important;
+
+  border-bottom: 1px solid #e5e7eb !important;
+
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  text-transform: uppercase !important;
+}
+
+#page-content .spb-form td {
+  padding: 12px !important;
+
+  border-bottom: 1px solid #f1f3f5 !important;
+
+  color: #374151 !important;
+
+  font-size: 13px !important;
+}
+
+/* Badge urgency */
+#page-content .spb-urgency {
+  display: inline-flex !important;
+  align-items: center !important;
+
+  padding: 5px 9px !important;
+
+  border-radius: 999px !important;
+
+  background: #fef2f2 !important;
+  color: #b91c1c !important;
+
+  font-size: 10px !important;
+  font-weight: 700 !important;
+}
+
+/* Responsive */
+@media (max-width: 700px) {
+  #page-content .spb-empty-state {
+    min-height: 220px !important;
+    padding: 24px !important;
+  }
+}

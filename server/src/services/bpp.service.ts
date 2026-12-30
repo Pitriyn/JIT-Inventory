@@ -53,9 +53,14 @@ export async function submitBpp(data: {
   const { line, skuId, qty, shift, date } = data;
   const bppNumber = data.bppNumber || generateBppNumber(line);
 
-  // 1. Fetch BOM for the given SKU
-  const bomComponents = await db.bomComponent.findMany({
+  // 1. Fetch BOM for the given SKU, filtered by production line (supports comma-separated lines)
+  const allBoms = await db.bomComponent.findMany({
     where: { skuId: skuId }
+  });
+  
+  const bomComponents = allBoms.filter(b => {
+    if (!b.line) return true;
+    return b.line.split(',').map(l => l.trim()).includes(line);
   });
 
   if (!bomComponents || bomComponents.length === 0) {
@@ -243,9 +248,14 @@ export async function editBpp(id: string, newQty: number, newSkuId: string) {
     // Delete old items
     await tx.productionBppItem.deleteMany({ where: { productionBppId: id } });
 
-    // Deduct new items
-    const bomComponents = await tx.bomComponent.findMany({
+    // Deduct new items (filter by line to support comma-separated lines)
+    const allBoms = await tx.bomComponent.findMany({
       where: { skuId: newSkuId }
+    });
+    
+    const bomComponents = allBoms.filter((b: any) => {
+      if (!b.line) return true;
+      return b.line.split(',').map((l: string) => l.trim()).includes(line);
     });
 
     if (!bomComponents || bomComponents.length === 0) {

@@ -19,7 +19,7 @@ const MaterialCalcPage = (() => {
       container.innerHTML = `
         <div style="display:flex; align-items:center; justify-content:center; height:400px; color:var(--text-muted); flex-direction:column; gap:var(--sp-4);">
           <div class="spinner"></div>
-          <p>⚖️ Menghitung kebutuhan material dari database...</p>
+          <p>Menghitung kebutuhan material dari database...</p>
         </div>
       `;
     } else {
@@ -72,11 +72,11 @@ const MaterialCalcPage = (() => {
     toggle.className = 'view-toggle';
     const groupedBtn = document.createElement('button');
     groupedBtn.className = `view-toggle-btn ${viewMode === 'grouped' ? 'active' : ''}`;
-    groupedBtn.textContent = '📦 Grouped';
+    groupedBtn.textContent = 'Grouped';
     groupedBtn.addEventListener('click', () => { viewMode = 'grouped'; render(); });
     const perskuBtn = document.createElement('button');
     perskuBtn.className = `view-toggle-btn ${viewMode === 'persku' ? 'active' : ''}`;
-    perskuBtn.textContent = '📋 Per SKU';
+    perskuBtn.textContent = 'Per SKU';
     perskuBtn.addEventListener('click', () => { viewMode = 'persku'; render(); });
     toggle.appendChild(groupedBtn);
     toggle.appendChild(perskuBtn);
@@ -90,9 +90,24 @@ const MaterialCalcPage = (() => {
       return;
     }
 
-    const { perSku, grouped } = selectedDate 
-      ? await PMCStore.getMaterialRequirements(selectedDate)
-      : { perSku: [], grouped: [] };
+    let requirementsData = { perSku: [], grouped: [] };
+    try {
+      if (selectedDate) {
+        requirementsData = await PMCStore.getMaterialRequirements(selectedDate) || { perSku: [], grouped: [] };
+      }
+    } catch (e) {
+      console.error("Error fetching material requirements:", e);
+      container.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-state-icon"></div>
+          <div class="empty-state-text" style="color:var(--danger-color)">Gagal menghitung kebutuhan material: ${e.message}</div>
+          <button class="btn btn-secondary mt-3" onclick="window.location.reload()">Coba Lagi</button>
+        </div>
+      `;
+      return;
+    }
+    const { perSku, grouped } = requirementsData;
+
     
     if (selectedDate) container.innerHTML = '';
 
@@ -102,7 +117,7 @@ const MaterialCalcPage = (() => {
       picklistSection.className = 'picklist-section section';
       const picklistHeader = document.createElement('div');
       picklistHeader.className = 'section-header';
-      picklistHeader.innerHTML = `<h3 class="section-title">📦 List Kebutuhan Bahan/hari</h3>`;
+      picklistHeader.innerHTML = `<h3 class="section-title">List Kebutuhan Bahan/hari</h3>`;
       picklistSection.appendChild(picklistHeader);
 
       // Build custom table with editable pallet qty
@@ -200,7 +215,7 @@ const MaterialCalcPage = (() => {
       detailSection.className = 'section';
       const detailHeader = document.createElement('div');
       detailHeader.className = 'section-header';
-      detailHeader.innerHTML = `<h3 class="section-title">📋 Detail Per SKU</h3>`;
+      detailHeader.innerHTML = `<h3 class="section-title">Detail Per SKU</h3>`;
       detailSection.appendChild(detailHeader);
 
       perSku.forEach(item => {
@@ -259,12 +274,12 @@ const MaterialCalcPage = (() => {
 
     const backBtn = document.createElement('button');
     backBtn.className = 'btn btn-secondary';
-    backBtn.innerHTML = '← Kembali';
+    backBtn.innerHTML = 'Kembali';
     backBtn.addEventListener('click', () => { window.location.hash = '/summary'; });
 
     const doneBtn = document.createElement('button');
     doneBtn.className = 'btn btn-success btn-lg';
-    doneBtn.innerHTML = '✅ Tandai Selesai';
+    doneBtn.innerHTML = 'Tandai Selesai';
     doneBtn.addEventListener('click', () => {
       PMCStore.markDateConverted(selectedDate);
       ToastComponent.show(`Tanggal ${PMCStore.formatDate(selectedDate)} ditandai selesai!`, 'success');

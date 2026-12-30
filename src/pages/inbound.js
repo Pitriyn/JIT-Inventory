@@ -19,7 +19,7 @@ const InboundTransitPage = (() => {
     headerBar.className = 'page-header';
     headerBar.innerHTML = `
       <div>
-        <h2 class="page-title">📥 Penerimaan Area Transit (Inbound)</h2>
+        <h2 class="page-title">Penerimaan Area Transit (Inbound)</h2>
         <p class="page-subtitle">Scan barcode muatan dari gudang untuk memasukkan stok ke area transit blok</p>
       </div>
     `;
@@ -37,7 +37,7 @@ const InboundTransitPage = (() => {
     scannerCard.className = 'card';
     scannerCard.innerHTML = `
       <h3 style="margin-bottom:var(--sp-3);display:flex;align-items:center;gap:8px;">
-        <span>🔍</span> Scan Barcode
+        <span></span> Scan Barcode
       </h3>
       <div style="background:#000;border-radius:var(--radius-md);height:180px;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;margin-bottom:var(--sp-4);">
         <div style="width:80%;height:2px;background:rgba(255,50,50,0.8);box-shadow:0 0 10px red;position:absolute;top:50%;transform:translateY(-50%);animation:scanline 2s infinite alternate;"></div>
@@ -142,7 +142,7 @@ const InboundTransitPage = (() => {
           scannerInput.value = '';
           supplierInput.value = '';
           qtyInput.value = '';
-          allocationDisplay.innerHTML = `<span class="badge badge-danger">🚫 Barcode sudah pernah diterima</span>`;
+          allocationDisplay.innerHTML = `<span class="badge badge-danger">🚫Barcode sudah pernah diterima</span>`;
           return;
         }
 
@@ -165,7 +165,7 @@ const InboundTransitPage = (() => {
               for (const blk of transitInfo.blocks) {
                 for (const r of blk.rows) {
                   if (r.id === scan.targetBlockRowId) {
-                    blockLabel = blk.blockNumber !== undefined ? blk.blockNumber : blk.id;
+                    blockLabel = blk.blockCode !== undefined ? blk.blockCode : blk.id;
                     rowLabel = r.rowNumber !== undefined ? r.rowNumber : r.id;
                   }
                 }
@@ -210,7 +210,7 @@ const InboundTransitPage = (() => {
                 (transitInfo.blocks || []).forEach(b => {
                    b.rows.forEach(r => {
                       if (r.id === manualMatch.targetBlockRowId) {
-                         bStr = b.blockNumber || b.id;
+                         bStr = b.blockCode || b.id;
                          rStr = r.rowNumber || r.id;
                       }
                    });
@@ -595,7 +595,7 @@ const InboundTransitPage = (() => {
             const row = (b.rows || []).find(rw => rw.id === r.targetBlockRowId);
             if (row) {
               const flexTag = row.isFlexible ? ' <span style="color:#7c3aed;font-weight:700;">[SLOW]</span>' : '';
-              targetLabel = `B${b.blockNumber}.${row.rowNumber}${flexTag}`;
+              targetLabel = `${b.blockCode}.${row.rowNumber}${flexTag}`;
               break;
             }
           }

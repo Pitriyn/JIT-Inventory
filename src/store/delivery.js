@@ -242,7 +242,7 @@ import './core.js';
         if (isKritis || isWarning) {
           priorityData.push({
             material: row.material,
-            blockLabel: `B${block.blockNumber || block.id}.${row.rowNumber || row.id}`,
+            blockLabel: `${block.blockCode || block.id}.${row.rowNumber || row.id}`,
             actual: Math.round(stActPcs),
             incoming: Math.round(incomingPcs),
             bufferPallets: isKritis ? oneHourPallets : twoHourPallets,

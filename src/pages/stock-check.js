@@ -104,8 +104,8 @@ const StockCheckPage = (() => {
     }
 
     blocksData.forEach((block) => {
-      const blockInfo = layoutMap.find(l => l.id === block.id) || { blockNumber: block.id, rows: [] };
-      const blockDisp = blockInfo.blockNumber || block.id;
+      const blockInfo = layoutMap.find(l => l.id === block.id) || { blockCode: block.id, rows: [] };
+      const blockDisp = blockInfo.blockCode || block.id;
       
       const blockCard = document.createElement('div');
       blockCard.className = 'card';
@@ -447,8 +447,8 @@ const StockCheckPage = (() => {
     // Summary Data Sheet
     const summaryRows = [['Blok', 'Material', 'Jumlah Pallet', 'Total Pcs']];
     blocksData.forEach(b => {
-      const blockInfo = layoutMap.find(l => l.id === b.id) || { blockNumber: b.id };
-      const blockDisp = blockInfo.blockNumber || b.id;
+      const blockInfo = layoutMap.find(l => l.id === b.id) || { blockCode: b.id };
+      const blockDisp = blockInfo.blockCode || b.id;
       
       const bSum = {};
       (b.rows || []).forEach(row => {
@@ -476,8 +476,8 @@ const StockCheckPage = (() => {
     // Detailed Data Sheet
     const detailRows = [['Blok', 'No. Baris', 'No. Pallet', 'Material', 'Qty Pcs']];
     blocksData.forEach(b => {
-      const blockInfo = layoutMap.find(l => l.id === b.id) || { blockNumber: b.id, rows: [] };
-      const blockDisp = blockInfo.blockNumber || b.id;
+      const blockInfo = layoutMap.find(l => l.id === b.id) || { blockCode: b.id, rows: [] };
+      const blockDisp = blockInfo.blockCode || b.id;
       
       (b.rows || []).forEach(row => {
         const rowInfo = blockInfo.rows.find(l => l.id === row.id) || { rowNumber: row.id };

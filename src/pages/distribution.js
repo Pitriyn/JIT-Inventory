@@ -84,9 +84,22 @@ const DistributionPage = (() => {
       return;
     }
 
-    // Get data from store
-    const reqData = await PMCStore.getMaterialRequirements(selectedDate);
-    const hourlyData = await PMCStore.getHourlyDistribution(selectedDate);
+    // Render loading state early
+    const loadingDiv = document.createElement('div');
+    loadingDiv.className = 'section';
+    loadingDiv.innerHTML = `<div class="loading-spinner">Mengkalkulasi Distribusi SPB Harian...</div>`;
+    page.appendChild(loadingDiv);
+    container.appendChild(page);
+
+    // Get data from store concurrently
+    const [reqData, hourlyData] = await Promise.all([
+      PMCStore.getMaterialRequirements(selectedDate),
+      PMCStore.getHourlyDistribution(selectedDate)
+    ]);
+    
+    // Remove loading state
+    loadingDiv.remove();
+
     const grouped = reqData?.grouped || [];
     const distData = mergeDistributionData(grouped, hourlyData);
     
@@ -133,7 +146,7 @@ const DistributionPage = (() => {
     section.className = 'section';
     const sectionHeader = document.createElement('div');
     sectionHeader.className = 'section-header';
-    sectionHeader.innerHTML = `<h3 class="section-title">🚚 SPB HARIAN (Distribusi per Shift)</h3>`;
+    sectionHeader.innerHTML = `<h3 class="section-title">SPB HARIAN (Distribusi per Shift)</h3>`;
     section.appendChild(sectionHeader);
 
     const tableContainer = document.createElement('div');
@@ -196,7 +209,7 @@ const DistributionPage = (() => {
     summarySection.style.marginTop = 'var(--sp-6)';
     const summaryHeader = document.createElement('div');
     summaryHeader.className = 'section-header';
-    summaryHeader.innerHTML = `<h3 class="section-title">📊 Ringkasan Distribusi per Shift</h3>`;
+    summaryHeader.innerHTML = `<h3 class="section-title">Ringkasan Distribusi per Shift</h3>`;
     summarySection.appendChild(summaryHeader);
 
     const cardGrid = document.createElement('div');
@@ -250,7 +263,7 @@ const DistributionPage = (() => {
       
       const manualHeader = document.createElement('div');
       manualHeader.className = 'section-header';
-      manualHeader.innerHTML = `<h3 class="section-title">📋 SPB Manual (Permintaan Tambahan di Luar Jadwal Otomatis)</h3>`;
+      manualHeader.innerHTML = `<h3 class="section-title">SPB Manual (Permintaan Tambahan di Luar Jadwal Otomatis)</h3>`;
       manualSection.appendChild(manualHeader);
 
       const mTableContainer = document.createElement('div');

@@ -87,7 +87,7 @@ const TransitOpnamePage = (() => {
 
     let blockOptions = `<option value="">-- Pilih Blok --</option>`;
     transitInfo.blocks.forEach(b => {
-      blockOptions += `<option value="${b.id}" ${currentBlockId === b.id ? 'selected' : ''}>Blok ${b.blockNumber}</option>`;
+      blockOptions += `<option value="${b.id}" ${currentBlockId === b.id ? 'selected' : ''}>Blok ${b.blockCode}</option>`;
     });
 
     let rowOptions = `<option value="">-- Pilih Baris --</option>`;
@@ -885,7 +885,7 @@ const TransitOpnamePage = (() => {
               <span class="badge badge-info" style="margin-left:var(--sp-2);">${op.type}</span>
             </div>
             <div style="text-align:right; font-size:0.85rem; color:var(--text-secondary);">
-              <div>Blok ${(PMCStore.transitInfoCache?.blocks?.find(b => b.id === op.blockId)?.blockNumber) || '?'}</div>
+              <div>Blok ${(PMCStore.transitInfoCache?.blocks?.find(b => b.id === op.blockId)?.blockCode) || '?'}</div>
               <div>Pemeriksa: ${op.checkedBy || '-'}</div>
             </div>
           </div>

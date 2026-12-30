@@ -5,6 +5,7 @@ const CameraScanner = (() => {
   let scanner = null;
   let isScanning = false;
   let modalEl = null;
+  let escHandler = null;
 
   /**
    * Open camera scanner modal
@@ -37,13 +38,19 @@ const CameraScanner = (() => {
           <div class="cam-scanner-status" id="cam-scanner-status">
             Memulai kamera...
           </div>
-          <div class="cam-scanner-actions">
-            <button class="btn btn-secondary" id="cam-switch-btn" style="display:none;">
-              🔄 Ganti Kamera
-            </button>
-            <button class="btn btn-danger" id="cam-stop-btn">
-              ❌ Tutup
-            </button>
+          <div class="cam-scanner-actions" style="display: flex; flex-direction: column; gap: 8px;">
+            <div id="cam-select-container" style="display: none; width: 100%; text-align: left; padding: 0 4px;">
+              <label for="cam-select-dropdown" style="display: block; font-size: 0.75rem; color: #94a3b8; margin-bottom: 4px;">Pilih Lensa Kamera:</label>
+              <select id="cam-select-dropdown" style="width: 100%; height: 38px; font-size: 0.85rem; padding: 4px 8px; border-radius: 8px; background: #1e293b; border: 1px solid rgba(0, 210, 255, 0.25); color: #fff; outline: none;"></select>
+            </div>
+            <div style="display: flex; gap: 8px; width: 100%;">
+              <button class="btn btn-secondary" id="cam-switch-btn" style="display:none; flex: 1;">
+                🔄 Ganti
+              </button>
+              <button class="btn btn-danger" id="cam-stop-btn" style="flex: 1;">
+                ❌ Tutup
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -188,73 +195,143 @@ const CameraScanner = (() => {
     isScanning = true;
 
     const scanConfig = {
-      fps: 10,
+      fps: 5,
       qrbox: { width: 280, height: 120 },
-      aspectRatio: 1.5,
       formatsToSupport: [
         Html5QrcodeSupportedFormats.CODE_128,
         Html5QrcodeSupportedFormats.CODE_39,
-        Html5QrcodeSupportedFormats.EAN_13,
-        Html5QrcodeSupportedFormats.EAN_8,
-        Html5QrcodeSupportedFormats.UPC_A,
-        Html5QrcodeSupportedFormats.UPC_E,
-        Html5QrcodeSupportedFormats.ITF,
-        Html5QrcodeSupportedFormats.CODE_93,
-        Html5QrcodeSupportedFormats.CODABAR,
         Html5QrcodeSupportedFormats.QR_CODE,
+        Html5QrcodeSupportedFormats.EAN_13
       ]
     };
 
     let lastScannedCode = '';
     let lastScannedTime = 0;
 
-    scanner.start(
-      { facingMode: 'environment' }, // Rear camera
-      scanConfig,
-      (decodedText) => {
-        // Debounce: prevent duplicate scans within 2 seconds
-        const now = Date.now();
-        if (decodedText === lastScannedCode && (now - lastScannedTime) < 2000) return;
-        lastScannedCode = decodedText;
-        lastScannedTime = now;
+    const onScanSuccess = (decodedText) => {
+      // Debounce: prevent duplicate scans within 2 seconds
+      const now = Date.now();
+      if (decodedText === lastScannedCode && (now - lastScannedTime) < 2000) return;
+      lastScannedCode = decodedText;
+      lastScannedTime = now;
 
-        // Vibrate feedback (if supported)
-        if (navigator.vibrate) navigator.vibrate(200);
+      // Vibrate feedback (if supported)
+      if (navigator.vibrate) navigator.vibrate(200);
 
-        // Show success
-        statusEl.className = 'cam-scanner-status success';
-        statusEl.textContent = `✅ Terdeteksi: ${decodedText}`;
+      // Show success
+      statusEl.className = 'cam-scanner-status success';
+      statusEl.textContent = `✅ Terdeteksi: ${decodedText}`;
 
-        // Play beep sound
-        playBeep();
+      // Play beep sound
+      playBeep();
 
-        // Callback
-        if (typeof onScan === 'function') {
-          onScan(decodedText);
-        }
-
-        // Auto close after short delay
-        setTimeout(() => {
-          close();
-        }, 800);
-      },
-      (errorMessage) => {
-        // Scan error (normal, just means no barcode in frame yet)
-        // Don't log this — it fires every frame
+      // Callback
+      if (typeof onScan === 'function') {
+        onScan(decodedText);
       }
-    ).then(() => {
-      statusEl.textContent = '🔍 Arahkan barcode ke area kotak hijau...';
-      
-      // Show switch camera button if multiple cameras
-      Html5Qrcode.getCameras().then(cameras => {
-        if (cameras.length > 1) {
-          document.getElementById('cam-switch-btn').style.display = 'block';
-        }
+
+      // Auto close after short delay
+      setTimeout(() => {
+        close();
+      }, 800);
+    };
+
+    const attemptStart = (cameraIdOrConfig) => {
+      return scanner.start(cameraIdOrConfig, scanConfig, onScanSuccess, () => {});
+    };
+
+    let camerasList = [];
+    let currentCameraIndex = 0;
+
+    const populateDropdown = () => {
+      const selectDropdown = document.getElementById('cam-select-dropdown');
+      const selectContainer = document.getElementById('cam-select-container');
+      if (!selectDropdown || !selectContainer || camerasList.length === 0) return;
+
+      selectDropdown.innerHTML = '';
+      camerasList.forEach((camera, index) => {
+        const option = document.createElement('option');
+        option.value = index;
+        option.textContent = camera.label || `Kamera ${index + 1}`;
+        selectDropdown.appendChild(option);
       });
+
+      selectDropdown.value = currentCameraIndex;
+      selectContainer.style.display = 'block';
+    };
+
+    const startWithCameraIndex = (index) => {
+      if (camerasList.length === 0) {
+        statusEl.textContent = '❌ Kamera tidak ditemukan.';
+        return;
+      }
+      currentCameraIndex = index;
+      const camera = camerasList[index];
+      statusEl.textContent = `Memulai: ${camera.label || 'Kamera ' + (index + 1)}...`;
+      
+      const selectDropdown = document.getElementById('cam-select-dropdown');
+      if (selectDropdown) {
+        selectDropdown.value = index;
+      }
+
+      attemptStart(camera.id)
+        .then(() => {
+          statusEl.textContent = `🔍 [${camera.label || 'Kamera ' + (index + 1)}] Arahkan ke barcode...`;
+          if (camerasList.length > 1) {
+            document.getElementById('cam-switch-btn').style.display = 'block';
+          }
+        })
+        .catch(err => {
+          console.error(`Failed to start camera index ${index}:`, err);
+          // Automatic fallback: try the next camera in the list
+          const nextIndex = index + 1;
+          if (nextIndex < camerasList.length) {
+            console.log(`Trying fallback camera index ${nextIndex}...`);
+            startWithCameraIndex(nextIndex);
+          } else {
+            statusEl.textContent = `❌ Gagal akses semua kamera: ${err.message || err}`;
+            statusEl.style.color = '#ef4444';
+          }
+        });
+    };
+
+    // Initial query of cameras
+    Html5Qrcode.getCameras().then(cameras => {
+      camerasList = cameras;
+      if (camerasList && camerasList.length > 0) {
+        // Find the best rear camera based on labels
+        let bestIndex = 0;
+        for (let i = 0; i < camerasList.length; i++) {
+          const label = (camerasList[i].label || '').toLowerCase();
+          if (label.includes('back') || label.includes('rear') || label.includes('belakang') || label.includes('main') || label.includes('facing 0') || label.includes('camera 0')) {
+            bestIndex = i;
+            break;
+          }
+        }
+        currentCameraIndex = bestIndex;
+        populateDropdown();
+        startWithCameraIndex(bestIndex);
+      } else {
+        // Fallback to environment facingMode if list is empty (e.g. permission constraints)
+        attemptStart({ facingMode: 'environment' })
+          .then(() => {
+            statusEl.textContent = '🔍 Arahkan barcode ke area kotak hijau...';
+          })
+          .catch(err => {
+            statusEl.textContent = `❌ Gagal akses kamera: ${err.message || err}`;
+            statusEl.style.color = '#ef4444';
+          });
+      }
     }).catch(err => {
-      console.error('Camera error:', err);
-      statusEl.textContent = `❌ Gagal akses kamera: ${err.message || err}`;
-      statusEl.style.color = '#ef4444';
+      // Fallback if browser blocks enumeration
+      attemptStart({ facingMode: 'environment' })
+        .then(() => {
+          statusEl.textContent = '🔍 Arahkan barcode ke area kotak hijau...';
+        })
+        .catch(e2 => {
+          statusEl.textContent = `❌ Gagal akses kamera: ${e2.message || e2}`;
+          statusEl.style.color = '#ef4444';
+        });
     });
 
     // Event handlers
@@ -262,19 +339,35 @@ const CameraScanner = (() => {
     document.getElementById('cam-stop-btn').addEventListener('click', close);
     
     document.getElementById('cam-switch-btn').addEventListener('click', async () => {
+      if (camerasList.length <= 1) return;
       try {
+        statusEl.textContent = 'Menghentikan kamera...';
         await scanner.stop();
-        // Toggle between front and back
-        const currentFacing = scanner._currentFacingMode;
-        const newFacing = currentFacing === 'environment' ? 'user' : 'environment';
-        await scanner.start({ facingMode: newFacing }, scanConfig, 
-          (text) => { if (typeof onScan === 'function') onScan(text); close(); },
-          () => {}
-        );
+        const nextIndex = (currentCameraIndex + 1) % camerasList.length;
+        startWithCameraIndex(nextIndex);
       } catch (e) {
         console.warn('Switch camera failed:', e);
+        const nextIndex = (currentCameraIndex + 1) % camerasList.length;
+        startWithCameraIndex(nextIndex);
       }
     });
+
+    // Dropdown change handler
+    const selectDropdown = document.getElementById('cam-select-dropdown');
+    if (selectDropdown) {
+      selectDropdown.addEventListener('change', async (e) => {
+        const selectedIndex = parseInt(e.target.value, 10);
+        if (selectedIndex === currentCameraIndex) return;
+        try {
+          statusEl.textContent = 'Mengganti lensa kamera...';
+          await scanner.stop();
+          startWithCameraIndex(selectedIndex);
+        } catch (e) {
+          console.warn('Switch dropdown camera failed:', e);
+          startWithCameraIndex(selectedIndex);
+        }
+      });
+    }
 
     // Close on overlay click
     modalEl.querySelector('.cam-scanner-overlay').addEventListener('click', (e) => {
@@ -282,25 +375,47 @@ const CameraScanner = (() => {
     });
 
     // Close on Escape
-    const escHandler = (e) => {
-      if (e.key === 'Escape') { close(); document.removeEventListener('keydown', escHandler); }
+    escHandler = (e) => {
+      if (e.key === 'Escape') close();
     };
     document.addEventListener('keydown', escHandler);
+
+    // Close on route navigation
+    window.addEventListener('hashchange', close, { once: true });
   }
 
   function close() {
-    if (scanner && isScanning) {
+    if (!isScanning) return;
+    isScanning = false;
+    
+    if (escHandler) {
+      document.removeEventListener('keydown', escHandler);
+      escHandler = null;
+    }
+    window.removeEventListener('hashchange', close);
+    
+    if (scanner) {
+      // Pause DOM removal until the camera stream is properly stopped.
+      // Ripping the video tag out of the DOM while the camera is active causes memory leaks/crashes on Android.
       scanner.stop().then(() => {
         scanner.clear();
         scanner = null;
+        if (modalEl) {
+          modalEl.remove();
+          modalEl = null;
+        }
       }).catch(() => {
         scanner = null;
+        if (modalEl) {
+          modalEl.remove();
+          modalEl = null;
+        }
       });
-    }
-    isScanning = false;
-    if (modalEl) {
-      modalEl.remove();
-      modalEl = null;
+    } else {
+      if (modalEl) {
+        modalEl.remove();
+        modalEl = null;
+      }
     }
   }
 

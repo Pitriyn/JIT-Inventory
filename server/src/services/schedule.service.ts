@@ -90,7 +90,7 @@ export async function getShiftSummary(date: string) {
 
   const result = [];
   for (const a of Object.values(agg)) {
-    const sku = await masterService.getSkuById(a.skuId);
+    const sku = await masterService.getSkuByCode(a.skuId);
     result.push({
       ...a,
       total: a.sh1 + a.sh2 + a.sh3,

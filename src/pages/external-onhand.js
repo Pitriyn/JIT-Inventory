@@ -23,7 +23,7 @@ const ExternalOnhandPage = (() => {
     headerBar.className = 'page-header';
     headerBar.innerHTML = `
       <div>
-        <h2 class="page-title">📦 Stock On-Hand — ${destName}</h2>
+        <h2 class="page-title">Stock On-Hand — ${destName}</h2>
         <p class="page-subtitle">Penerimaan dari Transit dan Saldo Stok Aktual di area ${destName}</p>
       </div>
     `;
@@ -45,7 +45,7 @@ const ExternalOnhandPage = (() => {
     stockHeader.style.display = 'flex';
     stockHeader.style.alignItems = 'center';
     stockHeader.style.gap = '8px';
-    stockHeader.innerHTML = `<span>📊</span> Total Stok Tersedia di ${currentDest}`;
+    stockHeader.innerHTML = `<span></span> Total Stok Tersedia di ${currentDest}`;
     stockCard.appendChild(stockHeader);
 
     // Stock Data
@@ -94,7 +94,7 @@ const ExternalOnhandPage = (() => {
     let html = `
       <div class="card" style="border: 2px solid var(--primary-color); background: rgba(108, 92, 231, 0.05); margin-bottom: var(--sp-4);">
         <h3 style="margin-bottom:var(--sp-3);display:flex;align-items:center;gap:8px;color:var(--primary-color);">
-          📥 Terdapat ${pendings.length} Antrean Penerimaan dari Area Transit
+          Terdapat ${pendings.length} Antrean Penerimaan dari Area Transit
         </h3>
         <table class="data-table">
           <thead>

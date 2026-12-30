@@ -164,12 +164,12 @@ const ShiftSummaryPage = (() => {
 
     const backBtn = document.createElement('button');
     backBtn.className = 'btn btn-secondary';
-    backBtn.innerHTML = '← Kembali';
+    backBtn.innerHTML = 'Kembali';
     backBtn.addEventListener('click', () => { window.location.hash = '/schedule'; });
 
     const nextBtn = document.createElement('button');
     nextBtn.className = 'btn btn-primary btn-lg';
-    nextBtn.innerHTML = 'Lanjut ke Step 3 →';
+    nextBtn.innerHTML = 'Lanjut ke Step 3';
     nextBtn.addEventListener('click', () => { window.location.hash = '/materials'; });
 
     actionBar.appendChild(backBtn);

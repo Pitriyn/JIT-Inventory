@@ -51,7 +51,7 @@ const ManualSpbPage = (() => {
         <h2 class="page-title" style="font-size:2rem; font-weight:800; background: linear-gradient(to right, #a8c0ff, #3f2b96); -webkit-background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5)); margin-bottom: 8px;">📋 SPB Manual</h2>
         <p class="page-subtitle" style="color:var(--text-secondary); max-width:600px; line-height:1.5;">Buat permintaan material tambahan di luar jadwal otomatis (untuk persiapan promo, H-1, darurat, dll.)</p>
       </div>
-      <button id="btn-create-spb" class="btn btn-primary" style="white-space:nowrap; padding: 12px 24px; font-size: 1.05rem; box-shadow: 0 4px 15px rgba(108, 92, 231, 0.4); transition: transform 0.2s, box-shadow 0.2s;">✨ Buat SPB Manual</button>
+      <button id="btn-create-spb" class="btn btn-primary" style="white-space:nowrap; padding: 12px 24px; font-size: 1.05rem; box-shadow: 0 4px 15px rgba(108, 92, 231, 0.4); transition: transform 0.2s, box-shadow 0.2s;">Buat SPB Manual</button>
     `;
     page.appendChild(header);
 
@@ -109,7 +109,7 @@ const ManualSpbPage = (() => {
     if (spbList.length === 0) {
       listSection.innerHTML = `
         <div class="empty-state" style="padding:var(--sp-8); background: radial-gradient(circle at center, rgba(108, 92, 231, 0.1) 0%, transparent 70%); border: 1px dashed rgba(108, 92, 231, 0.3); border-radius: var(--radius-xl);">
-          <div style="font-size:4rem;margin-bottom:var(--sp-4); filter: drop-shadow(0 4px 10px rgba(0,0,0,0.3)); animation: float 3s ease-in-out infinite;">📭</div>
+          <div style="font-size:4rem;margin-bottom:var(--sp-4); filter: drop-shadow(0 4px 10px rgba(0,0,0,0.3)); animation: float 3s ease-in-out infinite;"></div>
           <div style="font-weight:800;font-size:1.4rem;color:var(--text-primary);margin-bottom:var(--sp-2);">Belum Ada SPB Manual Aktif</div>
           <div style="color:var(--text-secondary); max-width:400px; margin: 0 auto;">Tidak ada permintaan material di luar jadwal saat ini. Klik tombol di atas jika ada kebutuhan mendesak.</div>
           <style>@keyframes float { 0% { transform: translateY(0px); } 50% { transform: translateY(-10px); } 100% { transform: translateY(0px); } }</style>
@@ -376,14 +376,14 @@ const ManualSpbPage = (() => {
         ToastComponent.show(data.message, 'danger');
         if (btnSubmit) {
           btnSubmit.disabled = false;
-          btnSubmit.textContent = '🚀 Simpan & Terbitkan SPB';
+          btnSubmit.textContent = 'Simpan & Terbitkan SPB';
         }
       }
     } catch (e) {
       ToastComponent.show('Gagal membuat SPB Manual', 'danger');
       if (btnSubmit) {
         btnSubmit.disabled = false;
-        btnSubmit.textContent = '🚀 Simpan & Terbitkan SPB';
+        btnSubmit.textContent = 'Simpan & Terbitkan SPB';
       }
     }
   }

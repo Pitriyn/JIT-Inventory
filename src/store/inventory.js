@@ -64,7 +64,9 @@ import './core.js';
   }
 
   function getBOM(skuId) {
-    return PMCStore.bomData.find(b => b.skuId === skuId);
+    const sku = getSKU(skuId);
+    const targetId = sku ? sku.id : skuId;
+    return PMCStore.bomData.find(b => b.skuId === targetId || b.skuId === skuId);
   }
 
   function getUniqueDates() {
@@ -169,7 +171,7 @@ import './core.js';
 
     for (const batch of availableStock) {
       if (remainingPcs <= 0) break;
-      const batchQtyPerPallet = batch.qtyPerPallet || getPalletQty(material) || 1;
+      const batchQtyPerPallet = Number(batch.qtyPerPallet) || getPalletQty(material) || 1;
       const batchPcs = batchQtyPerPallet * batch.palletsAvailable;
 
       let palletsToTake = 0;
@@ -210,14 +212,17 @@ import './core.js';
     return { batches: allocatedBatches, totalSPB: totalAllocatedPcs };
   }
 
+  // Cache untuk getMaterialRequirements agar tidak dihitung ulang berkali-kali dalam 1 siklus render
+  let _matReqCache = { date: null, result: null, ts: 0 };
+
   async function getMaterialRequirements(date) {
-    try {
-      const res = await PMCStore.safeFetch(`${PMCStore.API_BASE}/materials/requirements/${date}`);
-      if (res.ok) {
-         const data = await res.json();
-         return data || { perSku: [], grouped: [] };
-      }
-    } catch (err) { console.error('Error fetching material requirements', err); }
+    // Gunakan cache jika masih fresh (5 detik) dan tanggal sama
+    const now = Date.now();
+    if (_matReqCache.date === date && _matReqCache.result && (now - _matReqCache.ts) < 5000) {
+      return _matReqCache.result;
+    }
+
+    // Uses frontend calculation using pre-loaded init data for instant response
 
     const summary = getShiftSummary(date);
     const perSku = [];
@@ -229,7 +234,10 @@ import './core.js';
       if (!bom) return;
       const skuMaterials = [];
       bom.components.forEach(comp => {
-        if (comp.line && comp.line !== item.line) return;
+        if (comp.line) {
+          const lines = String(comp.line).split(',').map(l => l.trim());
+          if (!lines.includes(String(item.line).trim())) return;
+        }
         const sh1 = applyRounding(item.sh1 * comp.coefficient, comp.rounding);
         const sh2 = applyRounding(item.sh2 * comp.coefficient, comp.rounding);
         const sh3 = applyRounding(item.sh3 * comp.coefficient, comp.rounding);
@@ -258,18 +266,23 @@ import './core.js';
       const palletCount = allocation.batches.reduce((sum, b) => sum + b.pallets, 0);
       return { ...g, batches: allocation.batches, palletQty, palletCount, totalSPB: allocation.totalSPB };
     });
-    return { perSku, grouped: groupedArr };
+    
+    const result = { perSku, grouped: groupedArr };
+    _matReqCache = { date, result, ts: Date.now() };
+    return result;
   }
 
   // ── Hourly Distribution ──
+  let _hourlyDistCache = { date: null, result: null, ts: 0 };
+
   async function getHourlyDistribution(date) {
-    try {
-      const res = await PMCStore.safeFetch(`${PMCStore.API_BASE}/materials/hourly-distribution/${date}`);
-      if (res.ok) {
-        const data = await res.json();
-        return Array.isArray(data) ? data : [];
-      }
-    } catch (err) { console.error('Error fetching hourly distribution', err); }
+    // Gunakan cache jika masih fresh (5 detik) dan tanggal sama
+    const now = Date.now();
+    if (_hourlyDistCache.date === date && _hourlyDistCache.result && (now - _hourlyDistCache.ts) < 5000) {
+      return _hourlyDistCache.result;
+    }
+
+    // Uses frontend calculation for instant response
 
     try {
     const reqData = await getMaterialRequirements(date);
@@ -284,7 +297,8 @@ import './core.js';
       const bufPS = mat.buffer / active;
       const palletQueue = [];
       mat.batches.forEach(b => {
-        for (let i = 0; i < b.pallets; i++) palletQueue.push({ supplier: b.supplier, qty: b.qtyPerPallet });
+        const pQty = Number(b.qtyPerPallet) || 0;
+        for (let i = 0; i < b.pallets; i++) palletQueue.push({ supplier: b.supplier, qty: pQty });
       });
       let sisaR = mat.sisaStok;
       const k = [0, 0, 0];
@@ -343,6 +357,7 @@ import './core.js';
       });
       hourlyData.push(entry);
     });
+    _hourlyDistCache = { date, result: hourlyData, ts: Date.now() };
     return hourlyData;
     } catch (fallbackErr) {
       console.error('Fallback hourly distribution error', fallbackErr);
@@ -677,11 +692,11 @@ import './core.js';
     // Sync: Cek konfigurasi Qty/Pallet aktual dari stok gudang WMS (Terbaru/FIFO)
     const wStock = PMCStore.warehouseInventory.find(w => w.material === materialName && w.palletsAvailable > 0);
     if (wStock && wStock.qtyPerPallet) {
-      return wStock.qtyPerPallet;
+      return Number(wStock.qtyPerPallet) || 1;
     }
     
     // Fallback: Master Data / Konstanta sistem
-    return PMCStore.palletQtyMap[materialName] || 1;
+    return Number(PMCStore.palletQtyMap[materialName]) || 1;
   }
 
   function setPalletQty(materialName, qty) {

@@ -195,7 +195,15 @@ const MasterBlockPage = (() => {
       card.style.gap = 'var(--sp-3)';
 
       // Ensure block has skuCategories array initialized
-      if (!block.skuCategories) block.skuCategories = [];
+      if (!block.skuCategories) {
+        block.skuCategories = [];
+      } else if (typeof block.skuCategories === 'string') {
+        try { block.skuCategories = JSON.parse(block.skuCategories); }
+        catch(e) { block.skuCategories = []; }
+      }
+      if (!Array.isArray(block.skuCategories)) {
+        block.skuCategories = [];
+      }
 
       // Lines available for this block's Categories (from Master Line per SKU mapping)
       const skuLines = block.skuCategories.length > 0 ? getLinesByCategories(block.skuCategories) : [];
@@ -218,7 +226,7 @@ const MasterBlockPage = (() => {
       cardHeader.style.borderBottom = '1px solid var(--border-color)';
       cardHeader.style.paddingBottom = 'var(--sp-2)';
 
-      let headerHtml = `<div style="display:flex;align-items:center;flex-wrap:wrap;gap:4px;"><h3 style="margin:0;color:var(--accent-color);">📍 Blok ${block.blockNumber || block.id}</h3>`;
+      let headerHtml = `<div style="display:flex;align-items:center;flex-wrap:wrap;gap:4px;"><h3 style="margin:0;color:var(--accent-color);">📍 Blok ${block.blockCode || block.id}</h3>`;
       [...activeBlockLines].sort().forEach(l => { headerHtml += getLineBadgeHtml(l); });
       headerHtml += `</div>`;
       cardHeader.innerHTML = headerHtml;
@@ -228,7 +236,7 @@ const MasterBlockPage = (() => {
       delBlockBtn.textContent = '❌';
       delBlockBtn.title = 'Hapus Blok';
       delBlockBtn.addEventListener('click', () => {
-        if (confirm(`Yakin hapus Blok ${block.blockNumber || block.id}?`)) {
+        if (confirm(`Yakin hapus Blok ${block.blockCode || block.id}?`)) {
           layout = layout.filter(b => b.id !== block.id);
           render();
         }
@@ -425,7 +433,7 @@ const MasterBlockPage = (() => {
         labelSpan.style.fontWeight = '700';
         labelSpan.style.color = 'var(--primary-color)';
         labelSpan.style.whiteSpace = 'nowrap';
-        labelSpan.textContent = `B.${block.blockNumber || block.id}.${row.rowNumber || row.id}`;
+        labelSpan.textContent = `${block.blockCode || block.id}.${row.rowNumber || row.id}`;
         topRow.appendChild(labelSpan);
 
         // Material Dropdown
@@ -496,7 +504,7 @@ const MasterBlockPage = (() => {
         delRowBtn.style.cursor = 'pointer';
         delRowBtn.style.fontSize = '12px';
         delRowBtn.addEventListener('click', () => {
-          if (confirm(`Hapus Baris B.${block.blockNumber || block.id}.${row.rowNumber || row.id}?`)) {
+          if (confirm(`Hapus Baris ${block.blockCode || block.id}.${row.rowNumber || row.id}?`)) {
             block.rows.splice(rowIdx, 1);
             render();
           }
@@ -588,10 +596,12 @@ const MasterBlockPage = (() => {
         <div style="font-weight:600;">Tambah Blok Baru</div>
       </div>`;
       addCard.addEventListener('click', () => {
-        const nextBlockNumber = layout.length > 0 ? Math.max(...layout.map(b => b.blockNumber || parseInt(b.id) || 0)) + 1 : 1;
+        const nextBlockCode = layout.length > 0 
+            ? String.fromCharCode(Math.max(...layout.map(b => b.blockCode ? b.blockCode.charCodeAt(0) : 64)) + 1)
+            : 'A';
         layout.push({
           id: 'new-' + Date.now(),
-          blockNumber: nextBlockNumber,
+          blockCode: nextBlockCode,
           skuCategories: [],
           rows: [
             { id: 'nr-1', rowNumber: 1, maxPallets: 4, material: '', lines: [] },

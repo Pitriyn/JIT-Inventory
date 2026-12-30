@@ -48,3 +48,5 @@ logs/
 # ══════════════════════════════════════
 *.timestamp-*
 .gemini/
+
+.env.production

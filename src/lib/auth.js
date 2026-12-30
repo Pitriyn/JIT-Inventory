@@ -71,7 +71,7 @@ const Auth = (() => {
       // Group: Request Material & SPB
       'materials', 'distribution', 'distribution-hourly',
       // Individual
-      'transit-info',      // Monitor Distribusi Transit
+      'transit-info',      //  Transit
       'manual-spb',        // SPB Manual
       // Group: Monitoring & Analitik
       'dashboard', 'transit-mutation', 'opname-recap',
@@ -216,6 +216,9 @@ const Auth = (() => {
       if (!res.ok) {
         _currentUser = null;
         _sessionChecked = true;
+        localStorage.removeItem('pmc_current_user');
+        localStorage.removeItem('pmc_current_role');
+        localStorage.removeItem('pmc_current_email');
         return null;
       }
 

@@ -1,6 +1,7 @@
 import { Server as HttpServer } from "http";
 import { Server, Socket } from "socket.io";
 import { env } from "./env.js";
+import { invalidateDashboardCache } from "../routes/dashboard.routes.js";
 
 let io: Server | null = null;
 
@@ -31,9 +32,13 @@ export function getSocketInstance(): Server | null {
 }
 
 /**
- * Convenient utility to safely emit events to all connected clients
+ * Convenient utility to safely emit events to all connected clients.
+ * Also invalidates the dashboard cache so the next request gets fresh data.
  */
 export function broadcastEvent(eventName: string, data?: any) {
+  // Auto-invalidate dashboard cache on any data change
+  invalidateDashboardCache();
+  
   if (io) {
     io.emit(eventName, data);
   } else {

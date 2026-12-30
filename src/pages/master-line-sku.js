@@ -67,7 +67,7 @@ const MasterLineSKUPage = (() => {
 
     const search = document.createElement('div');
     search.className = 'search-input';
-    search.innerHTML = `<span class="icon">🔍</span>`;
+    search.innerHTML = `<span class="icon"></span>`;
     const searchInput = document.createElement('input');
     searchInput.placeholder = 'Cari SKU...';
     searchInput.value = searchQuery;

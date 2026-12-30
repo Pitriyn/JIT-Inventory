@@ -168,7 +168,13 @@ const PMCStore = (() => {
   // ── WebSockets Real-Time Sync Setup ──
   setTimeout(() => { // ensure window.io is loaded from script tag
     if (window.io) {
-      const socket = window.io(window.location.origin);
+      const socket = window.io(window.location.origin, {
+        reconnectionDelay: 3000,
+        reconnectionDelayMax: 15000,
+        reconnectionAttempts: 10,
+        timeout: 10000,
+        transports: ['websocket', 'polling'],
+      });
       
       socket.on('connect', () => {
         console.log('[Socket] Connected to real-time server:', socket.id);
@@ -192,10 +198,19 @@ const PMCStore = (() => {
       socket.on('disconnect', () => {
         console.log('[Socket] Disconnected from server');
       });
+
+      // Pause socket when app goes to background (saves battery & prevents Android WebView crash)
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          socket.disconnect();
+        } else {
+          socket.connect();
+        }
+      });
     } else {
       console.warn('[Socket] socket.io client not found. Real-time updates disabled.');
     }
-  }, 1000);
+  }, 1500);
 
   return store;
 })();

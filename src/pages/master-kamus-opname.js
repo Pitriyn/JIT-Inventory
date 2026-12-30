@@ -71,7 +71,7 @@ const MasterKamusOpnamePage = (() => {
     templateHint.style.cssText = 'margin-top:var(--sp-3); padding:var(--sp-3) var(--sp-4); background:rgba(99,102,241,0.08); border-radius:var(--radius-md); border:1px dashed rgba(99,102,241,0.3);';
     templateHint.innerHTML = `
       <div style="display:flex; align-items:flex-start; gap:var(--sp-3);">
-        <span style="font-size:1.2rem;">💡</span>
+        <span style="font-size:1.2rem;"></span>
         <div style="font-size:0.85rem; color:var(--text-secondary); line-height:1.6;">
           <strong style="color:var(--text-primary);">Format Kolom Excel:</strong><br>
           File Excel harus memiliki header kolom sebagai berikut (urutan bebas):<br>

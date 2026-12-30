@@ -1,13 +1,13 @@
 /* ===== Topbar Component ===== */
 const TopbarComponent = (() => {
   const ROUTE_META = {
-    '/dashboard': { title: 'Pusat Kendali JIT', breadcrumb: 'Pusat Kendali', icon: '📡' },
-    '/master/sku': { title: 'Master SKU', breadcrumb: 'Master Data / SKU', icon: '📦' },
-    '/master/bom': { title: 'Master BOM', breadcrumb: 'Master Data / BOM', icon: '🧾' },
-    '/master/supplier': { title: 'Master Supplier', breadcrumb: 'Master Data / Supplier', icon: '🏢' },
-    '/schedule': { title: 'Smart Schedule Importer', breadcrumb: 'Perhitungan / Schedule', icon: '📋' },
-    '/summary': { title: 'Shift-Production Summary', breadcrumb: 'Perhitungan / Summary', icon: '📊' },
-    '/materials': { title: 'Material Requirement', breadcrumb: 'Perhitungan / Material', icon: '🏭' },
+    '/dashboard': { title: 'Pusat Kendali JIT', breadcrumb: 'Pusat Kendali', icon: '' },
+    '/master/sku': { title: 'Master SKU', breadcrumb: 'Master Data / SKU', icon: '' },
+    '/master/bom': { title: 'Master BOM', breadcrumb: 'Master Data / BOM', icon: '' },
+    '/master/supplier': { title: 'Master Supplier', breadcrumb: 'Master Data / Supplier', icon: '' },
+    '/schedule': { title: 'Smart Schedule Importer', breadcrumb: 'Perhitungan / Schedule', icon: '' },
+    '/summary': { title: 'Shift-Production Summary', breadcrumb: 'Perhitungan / Summary', icon: '' },
+    '/materials': { title: 'Material Requirement', breadcrumb: 'Perhitungan / Material', icon: '' },
   };
 
   // Role badge color map
@@ -57,6 +57,50 @@ const TopbarComponent = (() => {
     const currentRole = user?.role || localStorage.getItem('pmc_current_role') || 'viewer';
     const roleLabel = window.Auth ? window.Auth.getRoleLabel(currentRole) : currentRole;
     const roleColor = ROLE_COLORS[currentRole] || '#6b7280';
+
+    // Notification Toggle Button
+    if ('Notification' in window) {
+      const notifBtn = document.createElement('button');
+      notifBtn.style.cssText = 'background:transparent; border:none; color:var(--text-secondary); cursor:pointer; font-size:1.2rem; margin-right:15px; position:relative; transition: transform 0.2s;';
+      
+      const updateNotifIcon = () => {
+        if (Notification.permission === 'granted') {
+          notifBtn.innerHTML = '🔔';
+          notifBtn.title = 'Notifikasi Aktif (Klik untuk test)';
+          notifBtn.style.color = 'var(--accent)';
+        } else if (Notification.permission === 'denied') {
+          notifBtn.innerHTML = '🔕';
+          notifBtn.title = 'Notifikasi Diblokir Browser';
+        } else {
+          notifBtn.innerHTML = '🔔<span style="position:absolute;top:0;right:0;width:8px;height:8px;background:var(--danger);border-radius:50%; animation: pulse-red 2s infinite;"></span>';
+          notifBtn.title = 'Klik untuk Mengaktifkan Notifikasi Stok Kritis';
+        }
+      };
+      
+      updateNotifIcon();
+      
+      notifBtn.addEventListener('click', () => {
+        // Efek klik
+        notifBtn.style.transform = 'scale(0.9)';
+        setTimeout(() => notifBtn.style.transform = 'scale(1)', 150);
+
+        if (Notification.permission !== 'granted' && Notification.permission !== 'denied') {
+          Notification.requestPermission().then(() => {
+            updateNotifIcon();
+            if (window.Notifier) window.Notifier.init();
+          });
+        } else if (Notification.permission === 'granted') {
+           // Test notification
+           if (window.Notifier) {
+              window.Notifier.playBeep();
+              window.Notifier.showDesktopNotification('✅ Test Berhasil', 'Notifikasi dan suara JIT berfungsi dengan baik!');
+           }
+        } else {
+           alert("Anda telah memblokir notifikasi sebelumnya. Silakan izinkan melalui pengaturan browser (icon gembok di kiri atas URL).");
+        }
+      });
+      right.appendChild(notifBtn);
+    }
 
     const accountInfo = document.createElement('div');
     accountInfo.className = 'topbar-account';

@@ -18,23 +18,19 @@ const LiveDistributionPage = (() => {
       </div>
     `;
 
-    const dateStr = PMCStore.getLogicalDateStr();
+    let dateStr = PMCStore.getLogicalDateStr();
     
     try {
-      // Refresh transit and delivery data for accurate priority alerts (like Dashboard does)
-      await PMCStore.loadTransitInfoFromAPI();
-      await PMCStore.loadActiveDeliveriesFromAPI();
-      // Ensure schedules + BOM are available for priority buffer calculation
-      if (!PMCStore.schedules || PMCStore.schedules.length === 0) {
-        await PMCStore.loadSchedulesFromAPI();
-      }
-      if (!PMCStore.bomData || PMCStore.bomData.length === 0) {
-        await PMCStore.loadMasterDataFromAPI();
-      }
+      // Parallelize initial data fetching for faster load time
+      await Promise.all([
+        PMCStore.loadTransitInfoFromAPI(),
+        PMCStore.loadActiveDeliveriesFromAPI(),
+        // Only load if not already available, but running in parallel is safe
+        (async () => { if (!PMCStore.schedules || PMCStore.schedules.length === 0) await PMCStore.loadSchedulesFromAPI(); })(),
+        (async () => { if (!PMCStore.bomData || PMCStore.bomData.length === 0) await PMCStore.loadMasterDataFromAPI(); })()
+      ]);
 
-      // ── Dashboard Date Fallback Logic ──
-      // Dashboard auto-selects dates[0] if today has no schedule. We must match this.
-      let dateStr = PMCStore.getLogicalDateStr();
+      // Fallback date logic (match dashboard)
       if (PMCStore.schedules && PMCStore.schedules.length > 0) {
         const availableDates = [...new Set(PMCStore.schedules.map(s => s.date))].sort();
         if (availableDates.length > 0 && !availableDates.includes(dateStr)) {
@@ -42,9 +38,12 @@ const LiveDistributionPage = (() => {
         }
       }
 
-
-      const lineReqs = await PMCStore.getLineMaterialRequirements(dateStr);
-      const tInfo = await PMCStore.getTransitInfo();
+      // Fetch concurrently instead of sequentially for faster loading
+      const [lineReqs, tInfo, priorityData] = await Promise.all([
+        PMCStore.getLineMaterialRequirements(dateStr),
+        PMCStore.getTransitInfo(),
+        PMCStore.getPriorityAlerts(dateStr)
+      ]);
       const stockPerLineMat = PMCStore.getTransitStockPerLine();
 
       container.innerHTML = '';
@@ -60,7 +59,7 @@ const LiveDistributionPage = (() => {
       headerBar.innerHTML = `
         <div style="display:flex; flex-direction:column; gap:0.5rem;">
           <h2 class="page-title" style="font-size: 2rem; background: linear-gradient(90deg, #fff, #a5b4fc); -webkit-background-clip: text; -webkit-text-fill-color: transparent; font-weight: 800; letter-spacing: -0.5px;">
-            <span style="-webkit-text-fill-color: initial;">📊</span> MONITOR DISTRIBUSI TRANSIT
+            <span style="-webkit-text-fill-color: initial;"></span>  TRANSIT
           </h2>
           <p class="page-subtitle" style="font-size:1.05rem; color:var(--text-muted);">
             Ketersediaan Stok Aktual VS Buffer Pengiriman (Level Jam)
@@ -79,8 +78,6 @@ const LiveDistributionPage = (() => {
           <h3 class="section-title" style="margin:0; font-size:1.3rem;">Status Prioritas Panggil (Request)</h3>
         </div>
       `;
-      
-      const priorityData = await PMCStore.getPriorityAlerts(dateStr);
 
       if (priorityData.length > 0) {
         const pGrid = document.createElement('div');
@@ -114,8 +111,8 @@ const LiveDistributionPage = (() => {
         safeCard.className = 'priority-grid';
         safeCard.innerHTML = `
           <div class="priority-card priority-card--safe">
-            <div style="font-size:1.8rem; margin-bottom:var(--sp-2);">✅</div>
-            <div style="font-weight:700; font-size:var(--fs-base); color:#00e0a3;">Stok Buffer Aman Terkendali</div>
+            <div style="font-size:1.8rem; margin-bottom:var(--sp-2);"></div>
+            <div style="font-weight:700; font-size:var(--fs-base); color:#00e0a3;">Stok Buffer Terkendali</div>
             <div style="font-size:var(--fs-xs); color:var(--text-secondary); margin-top:4px;">Tidak ada request prioritas yang memerlukan pengiriman segera saat ini.</div>
           </div>
         `;
@@ -130,7 +127,7 @@ const LiveDistributionPage = (() => {
       mapSection.innerHTML = `
         <div style="display:flex; align-items:center; gap:0.75rem; margin-bottom:1.5rem;">
           <div style="width:4px; height:24px; background:var(--primary-color); border-radius:4px; box-shadow:0 0 10px rgba(99, 102, 241, 0.5);"></div>
-          <h3 class="section-title" style="margin:0; font-size:1.3rem;">🗺️ Pemetaan Stok Aktual per Blok</h3>
+          <h3 class="section-title" style="margin:0; font-size:1.3rem;">Pemetaan Stok Aktual per Blok</h3>
         </div>
       `;
       
@@ -170,7 +167,7 @@ const LiveDistributionPage = (() => {
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; border-bottom:1px solid rgba(255,255,255,0.05); padding-bottom:12px;">
             <div style="display:flex; align-items:center; gap:8px;">
               <span style="display:inline-flex; width:24px; height:24px; background:var(--primary-color); color:white; align-items:center; justify-content:center; border-radius:6px; font-weight:800; font-size:0.9rem;  box-shadow:0 2px 8px rgba(99, 102, 241, 0.4);">B</span>
-              <h4 style="margin:0; font-size:1.2rem; font-weight:700; color:var(--text-main); letter-spacing:0.5px;">Blok ${b.blockNumber || b.id}</h4>
+              <h4 style="margin:0; font-size:1.2rem; font-weight:700; color:var(--text-main); letter-spacing:0.5px;">Blok ${b.blockCode || b.id}</h4>
             </div>
             <span style="font-size:0.8rem; color:var(--text-muted); background:rgba(255,255,255,0.05); padding:4px 10px; border-radius:100px; font-weight:600;">Area Aktif</span>
           </div>
@@ -182,7 +179,7 @@ const LiveDistributionPage = (() => {
           if (!r.material || r.material.trim() === '') return;
 
           const fillPct = r.maxPallets > 0 ? (r.qty / r.maxPallets) * 100 : 0;
-          const rowLabel = `B.${b.blockNumber || b.id}.${r.rowNumber || r.id}`;
+          const rowLabel = `${b.blockCode || b.id}.${r.rowNumber || r.id}`;
           
           if (r.qty === 0) {
             // Gaya rak dipetakan tapi kosong

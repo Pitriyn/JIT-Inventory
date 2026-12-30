@@ -3,11 +3,13 @@ const DashboardPage = (() => {
   let refreshTimer = null;
   let dashboardSelectedDate = null;
   let dashboardSelectedShift = 'LIVE';
+  let _isRendering = false;
 
-  async function render() {
+  async function render(isSilentRefresh = false) {
     const hash = window.location.hash;
     if (!hash.startsWith('#/dashboard') && hash !== '' && hash !== '#/') return;
     const isDeliveryView = hash.includes('view=delivery');
+    const isIframe = window.self !== window.top;
 
     if (window._dashboardSocketListener) {
       PMCStore.off('data_sync_required', window._dashboardSocketListener);
@@ -17,110 +19,462 @@ const DashboardPage = (() => {
     window._dashboardSocketListener = () => { render(true); };
     PMCStore.on('data_sync_required', window._dashboardSocketListener);
 
+    if (_isRendering) return;
+    _isRendering = true;
+
     if (window._dashboardClockTimer) clearInterval(window._dashboardClockTimer);
-    ChartWrapper.destroyAll();
+    
     const container = document.getElementById('page-content');
     
-    container.innerHTML = `
-      <div style="padding:var(--sp-6);">
-        <div class="alert alert-info">Memuat data dashboard...</div>
-      </div>
-    `;
+    if (!isSilentRefresh) {
+      ChartWrapper.destroyAll();
+      container.innerHTML = `
+        <div style="padding:var(--sp-6);">
+          <div class="alert alert-info">Memuat data dashboard...</div>
+        </div>
+      `;
+    }
 
     try {
-      const stats = await PMCStore.getStats();
-      const daily = await PMCStore.getDailyProduction();
-      const recent = await PMCStore.getRecentSchedules();
-      
-      // Ensure priority alerts are calculated using fresh transit stock info
-      await PMCStore.loadTransitInfoFromAPI();
+      // PERF: anomaly fetch is fire-and-forget, non-blocking
+      const anomalyPromise = (dashboardSelectedShift === 'LIVE' && (!dashboardSelectedDate || dashboardSelectedDate === PMCStore.getLogicalDateStr()))
+        ? fetch(`${PMCStore.API_BASE}/anomaly/unscanned-transit?hours=3`).then(r => r.json()).catch(() => null)
+        : Promise.resolve(null);
 
-      container.innerHTML = '';
-      const page = document.createElement('div');
-      page.className = 'animate-fade';
-      page.style.padding = 'var(--sp-6)';
+      // Timeout Wrapper to prevent infinite loading screen
+      const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('Koneksi ke server terlalu lama (Timeout 20 detik)')), 20000));
 
-      // ── Header ──
-      const header = document.createElement('div');
-      header.style.cssText = 'display:flex; justify-content:space-between; align-items:center; margin-bottom:var(--sp-6); gap: var(--sp-4); flex-wrap: wrap;';
-      
-      const headerTitles = document.createElement('div');
-      headerTitles.innerHTML = `
-          <h1 style="font-size:var(--fs-xl); font-weight:700; color:var(--text-primary); display:flex; align-items:center;">
-            <span class="live-pulse"></span>Pusat Kendali JIT
-          </h1>
-          <p style="color:var(--text-secondary); font-size:var(--fs-sm);">Sistem pemantauan operasional PMC secara real-time.</p>
-      `;
-      header.appendChild(headerTitles);
+      const initPromise = (async () => {
+        const initData = await PMCStore.loadDashboardInitFromAPI(isSilentRefresh);
+        return { ...initData, anomalyJson: null }; // anomaly will be filled later
+      })();
 
-      const headerControls = document.createElement('div');
-      headerControls.style.cssText = 'display:flex; gap:var(--sp-3); align-items:center;';
+      const result = await Promise.race([initPromise, timeoutPromise]);
+      const { stats, daily, recent } = result;
+      const anomalyJson = await anomalyPromise;
+      const _transit = PMCStore.transitInfoCache; // Used below
 
-      const dates = PMCStore.getUniqueDates();
+      // Establish date from API stats, then from loaded schedules as fallback
+      const dates = (stats && stats.dates && stats.dates.length > 0) ? stats.dates : PMCStore.getUniqueDates();
       const logicalToday = PMCStore.getLogicalDateStr();
       if (!dashboardSelectedDate) dashboardSelectedDate = dates.includes(logicalToday) ? logicalToday : (dates[0] || logicalToday);
 
-      const dateContainer = document.createElement('div');
-      dateContainer.style.cssText = 'display:flex; flex-direction:column; gap:4px;';
-      dateContainer.innerHTML = `<label style="font-size:0.75rem; color:var(--text-secondary); font-weight:600;">Lihat Data Tanggal:</label>`;
-      
-      const dateSel = document.createElement('select');
-      dateSel.className = 'filter-select';
-      dateSel.style.minWidth = '130px';
-      dates.forEach(d => {
-        dateSel.innerHTML += `<option value="${d}" ${d === dashboardSelectedDate ? 'selected' : ''}>${PMCStore.formatDate(d)}</option>`;
-      });
-      dateSel.addEventListener('change', (e) => {
-        dashboardSelectedDate = e.target.value;
-        if (dashboardSelectedDate !== logicalToday && dashboardSelectedShift === 'LIVE') {
-            dashboardSelectedShift = 'SH1'; // Beralih ke manual mode jika tanggal history dipilih
-        } else if (dashboardSelectedDate === logicalToday && dashboardSelectedShift !== 'LIVE') {
-            dashboardSelectedShift = 'LIVE'; // Kembali ke live jika memilih hari ini
-        }
-        render();
-      });
-      dateContainer.appendChild(dateSel);
+      // PERF: alerts & hourlyData are now DEFERRED — render UI first, fill later
+      let alerts = [];
+      let hourlyData = [];
 
-      const shiftContainer = document.createElement('div');
-      shiftContainer.style.cssText = 'display:flex; flex-direction:column; gap:4px;';
-      shiftContainer.innerHTML = `<label style="font-size:0.75rem; color:var(--text-secondary); font-weight:600;">Shift:</label>`;
-      
-      const shiftSel = document.createElement('select');
-      shiftSel.className = 'filter-select';
-      shiftSel.style.minWidth = '120px';
-      shiftSel.innerHTML = `
-        <option value="LIVE" ${dashboardSelectedShift === 'LIVE' ? 'selected' : ''}>Real-time</option>
-        <option value="SH1" ${dashboardSelectedShift === 'SH1' ? 'selected' : ''}>Shift 1</option>
-        <option value="SH2" ${dashboardSelectedShift === 'SH2' ? 'selected' : ''}>Shift 2</option>
-        <option value="SH3" ${dashboardSelectedShift === 'SH3' ? 'selected' : ''}>Shift 3</option>
-      `;
-      shiftSel.addEventListener('change', (e) => {
-        dashboardSelectedShift = e.target.value;
-        render();
-      });
-      shiftContainer.appendChild(shiftSel);
+      container.innerHTML = '';
+      const page = document.createElement('div');
+      page.className = 'animate-fade pmc-dashboard-page';
+      page.style.padding = 'var(--sp-6)';
 
-      const scheduleBtn = document.createElement('button');
-      scheduleBtn.className = 'btn btn-primary';
-      scheduleBtn.textContent = 'Jadwal Produksi';
-      scheduleBtn.onclick = () => location.hash='#/schedule';
+      // ── Professional Dashboard Style ──
+if (!document.getElementById('pmc-dashboard-professional-style')) {
+  const style = document.createElement('style');
+  style.id = 'pmc-dashboard-professional-style';
 
-      headerControls.appendChild(dateContainer);
-      headerControls.appendChild(shiftContainer);
-      headerControls.appendChild(scheduleBtn);
-      header.appendChild(headerControls);
-      
-      if (!isDeliveryView) {
-        page.appendChild(header);
+  style.textContent = `
+    /* ================================
+       PMC PROFESSIONAL DASHBOARD
+       ================================ */
+
+    .pmc-dashboard-page {
+      max-width: 1600px;
+      margin: 0 auto;
+    }
+
+    /* Header */
+    .pmc-dashboard-header {
+      background:
+        linear-gradient(
+          135deg,
+          rgba(108, 92, 231, 0.14),
+          rgba(0, 210, 255, 0.06)
+        );
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 18px;
+      padding: 22px 24px;
+      margin-bottom: 22px;
+      box-shadow:
+        0 10px 35px rgba(0,0,0,0.12),
+        inset 0 1px 0 rgba(255,255,255,0.04);
+    }
+
+    .pmc-dashboard-header h1 {
+      margin: 0;
+      font-size: 1.55rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .pmc-dashboard-header p {
+      margin: 6px 0 0;
+      color: var(--text-secondary);
+      font-size: 0.85rem;
+    }
+
+    /* Statistic grid */
+    .pmc-stat-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+
+    /* Statistic cards */
+    .pmc-stat-card {
+      position: relative;
+      overflow: hidden;
+      min-height: 145px;
+      padding: 20px;
+      border-radius: 18px;
+      border: 1px solid rgba(255,255,255,0.08);
+      background:
+        linear-gradient(
+          145deg,
+          rgba(255,255,255,0.07),
+          rgba(255,255,255,0.025)
+        );
+      box-shadow:
+        0 10px 30px rgba(0,0,0,0.12),
+        inset 0 1px 0 rgba(255,255,255,0.04);
+      transition:
+        transform .25s ease,
+        box-shadow .25s ease,
+        border-color .25s ease;
+    }
+
+    .pmc-stat-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: linear-gradient(
+        90deg,
+        var(--pmc-card-color),
+        transparent
+      );
+    }
+
+    .pmc-stat-card::after {
+      content: "";
+      position: absolute;
+      width: 120px;
+      height: 120px;
+      right: -45px;
+      top: -45px;
+      border-radius: 50%;
+      background: var(--pmc-card-color);
+      opacity: .06;
+      filter: blur(10px);
+    }
+
+    .pmc-stat-card:hover {
+      transform: translateY(-4px);
+      border-color: color-mix(
+        in srgb,
+        var(--pmc-card-color) 45%,
+        transparent
+      );
+      box-shadow:
+        0 16px 38px rgba(0,0,0,0.18),
+        0 0 25px color-mix(
+          in srgb,
+          var(--pmc-card-color) 12%,
+          transparent
+        );
+    }
+
+    .pmc-stat-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: relative;
+      z-index: 2;
+    }
+
+    .pmc-stat-icon {
+      width: 44px;
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 13px;
+      font-size: 1.3rem;
+      background: color-mix(
+        in srgb,
+        var(--pmc-card-color) 13%,
+        transparent
+      );
+      border: 1px solid color-mix(
+        in srgb,
+        var(--pmc-card-color) 25%,
+        transparent
+      );
+    }
+
+    .pmc-stat-status {
+      font-size: .68rem;
+      font-weight: 700;
+      padding: 5px 9px;
+      border-radius: 999px;
+      color: var(--pmc-card-color);
+      background: color-mix(
+        in srgb,
+        var(--pmc-card-color) 10%,
+        transparent
+      );
+    }
+
+    .pmc-stat-label {
+      margin-top: 17px;
+      color: var(--text-secondary);
+      font-size: .78rem;
+      font-weight: 600;
+      position: relative;
+      z-index: 2;
+    }
+
+    .pmc-stat-value {
+      margin-top: 5px;
+      color: var(--text-primary);
+      font-size: 1.65rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      position: relative;
+      z-index: 2;
+    }
+
+    /* Responsive */
+    @media (max-width: 1100px) {
+      .pmc-stat-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 650px) {
+      .pmc-stat-grid {
+        grid-template-columns: 1fr;
       }
 
+      .pmc-dashboard-header {
+        padding: 18px;
+      }
+
+      .pmc-dashboard-header h1 {
+        font-size: 1.25rem;
+      }
+
+      .pmc-stat-card {
+        min-height: 130px;
+      }
+    }
+  `;
+
+  document.head.appendChild(style);
+}
+
+      // ── Header ──
+
+const header = document.createElement('div');
+header.className = 'pmc-dashboard-header';
+
+header.style.cssText = `
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--sp-4);
+  flex-wrap: wrap;
+`;
+
+const headerTitles = document.createElement('div');
+
+headerTitles.innerHTML = `
+  <div style="
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-bottom:6px;
+  ">
+    <span style="
+      width:10px;
+      height:10px;
+      border-radius:50%;
+      background:#00b894;
+      box-shadow:0 0 12px rgba(0,184,148,.8);
+      display:inline-block;
+    "></span>
+
+    <span style="
+      font-size:.72rem;
+      font-weight:800;
+      letter-spacing:.12em;
+      color:#00b894;
+      text-transform:uppercase;
+    ">
+      PMC INVENTORY
+    </span>
+  </div>
+
+  <h1 style="
+    margin:0;
+    font-size:var(--fs-xl);
+    font-weight:800;
+    color:var(--text-primary);
+    display:flex;
+    align-items:center;
+    gap:10px;
+  ">
+    Pusat Kendali JIT
+  </h1>
+
+  <p style="
+    margin:6px 0 0;
+    color:var(--text-secondary);
+    font-size:var(--fs-sm);
+  ">
+    Sistem pemantauan operasional Packaging Material secara real-time.
+  </p>
+`;
+
+header.appendChild(headerTitles);
+
+const headerControls = document.createElement('div');
+
+headerControls.style.cssText = `
+  display:flex;
+  gap:var(--sp-3);
+  align-items:center;
+  flex-wrap:wrap;
+`;
+
+const dateContainer = document.createElement('div');
+
+dateContainer.style.cssText = `
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+`;
+
+dateContainer.innerHTML = `
+  <label style="
+    font-size:0.75rem;
+    color:var(--text-secondary);
+    font-weight:600;
+  ">
+    Lihat Data Tanggal:
+  </label>
+`;
+
+const dateSel = document.createElement('select');
+
+dateSel.className = 'filter-select';
+dateSel.style.minWidth = '130px';
+
+dates.forEach(d => {
+  dateSel.innerHTML += `
+    <option value="${d}" ${d === dashboardSelectedDate ? 'selected' : ''}>
+      ${PMCStore.formatDate(d)}
+    </option>
+  `;
+});
+
+dateSel.addEventListener('change', (e) => {
+  dashboardSelectedDate = e.target.value;
+
+  if (
+    dashboardSelectedDate !== logicalToday &&
+    dashboardSelectedShift === 'LIVE'
+  ) {
+    dashboardSelectedShift = 'SH1';
+  } else if (
+    dashboardSelectedDate === logicalToday &&
+    dashboardSelectedShift !== 'LIVE'
+  ) {
+    dashboardSelectedShift = 'LIVE';
+  }
+
+  render();
+});
+
+dateContainer.appendChild(dateSel);
+
+const shiftContainer = document.createElement('div');
+
+shiftContainer.style.cssText = `
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+`;
+
+shiftContainer.innerHTML = `
+  <label style="
+    font-size:0.75rem;
+    color:var(--text-secondary);
+    font-weight:600;
+  ">
+    Shift:
+  </label>
+`;
+
+const shiftSel = document.createElement('select');
+
+shiftSel.className = 'filter-select';
+shiftSel.style.minWidth = '120px';
+
+shiftSel.innerHTML = `
+  <option value="LIVE" ${dashboardSelectedShift === 'LIVE' ? 'selected' : ''}>
+    Real-time
+  </option>
+
+  <option value="SH1" ${dashboardSelectedShift === 'SH1' ? 'selected' : ''}>
+    Shift 1
+  </option>
+
+  <option value="SH2" ${dashboardSelectedShift === 'SH2' ? 'selected' : ''}>
+    Shift 2
+  </option>
+
+  <option value="SH3" ${dashboardSelectedShift === 'SH3' ? 'selected' : ''}>
+    Shift 3
+  </option>
+`;
+
+shiftSel.addEventListener('change', (e) => {
+  dashboardSelectedShift = e.target.value;
+  render();
+});
+
+shiftContainer.appendChild(shiftSel);
+
+const scheduleBtn = document.createElement('button');
+
+scheduleBtn.className = 'btn btn-primary';
+scheduleBtn.textContent = 'Jadwal Produksi';
+
+scheduleBtn.onclick = () => {
+  location.hash = '#/schedule';
+};
+
+headerControls.appendChild(dateContainer);
+headerControls.appendChild(shiftContainer);
+headerControls.appendChild(scheduleBtn);
+
+header.appendChild(headerControls);
+
+if (!isDeliveryView) {
+  page.appendChild(header);
+}
+
       // ── MENGHITUNG DATA JIT METRICS ──
-      const alerts = await PMCStore.getPriorityAlerts(dashboardSelectedDate);
       const dangerCount = alerts.filter(a => a.status === 'danger').length;
 
       // New: Calculate active material variants for the day
-      const hourlyData = await PMCStore.getMergedHourlyDistribution(dashboardSelectedDate);
-      const variantCount = hourlyData ? hourlyData.length : 0;
+      const reqInfo = await PMCStore.getMaterialRequirements(dashboardSelectedDate);
+      const variantCount = reqInfo && reqInfo.grouped ? reqInfo.grouped.length : 0;
       
       // Calculate target box specifically for the selected date and shift
       const selectedDailyStats = daily.find(d => d.date === dashboardSelectedDate);
@@ -129,7 +483,7 @@ const DashboardPage = (() => {
           targetBox = selectedDailyStats[dashboardSelectedShift.toLowerCase()] || 0;
       }
 
-      const tInfo = PMCStore.getTransitInfo() || { blocks: [] };
+      const tInfo = _transit || PMCStore.getTransitInfo() || { blocks: [] };
       let totalMaxPallets = 0;
       let totalUsedPallets = 0;
       
@@ -148,14 +502,8 @@ const DashboardPage = (() => {
 
       // ── Fetch Anomaly Data ──
       let anomalyCount = 0;
-      if (dashboardSelectedShift === 'LIVE' && (!dashboardSelectedDate || dashboardSelectedDate === logicalToday)) {
-        try {
-          const res = await fetch(`${PMCStore.API_BASE}/anomaly/unscanned-transit?hours=3`);
-          const json = await res.json();
-          if (json.success && json.data) {
-            anomalyCount = json.data.filter(a => a.status === 'Lupa Scan').length;
-          }
-        } catch (err) { console.warn('Failed to load anomaly data', err); }
+      if (anomalyJson && anomalyJson.success && anomalyJson.data) {
+        anomalyCount = anomalyJson.data.filter(a => a.status === 'Lupa Scan').length;
       }
 
       if (anomalyCount > 0 && !isDeliveryView) {
@@ -184,7 +532,7 @@ const DashboardPage = (() => {
 
       // ── Stat Cards (JIT Operational Edition) ──
       const statsGrid = document.createElement('div');
-      statsGrid.className = 'grid-4 section';
+      statsGrid.className = 'pmc-stat-grid';
       
       let targetLabel = 'Target Produksi (Harian)';
       if (dashboardSelectedShift !== 'LIVE') {
@@ -192,25 +540,27 @@ const DashboardPage = (() => {
       }
 
       statsGrid.appendChild(StatCardComponent.create({ 
-        icon: '🎯', 
+        icon: '', 
         label: targetLabel, 
         value: targetBox, 
         colorType: 'accent' 
       }));
       statsGrid.appendChild(StatCardComponent.create({ 
-        icon: '📦', 
+        icon: '', 
         label: 'Varian Material Aktif', 
         value: `${variantCount} Jenis`, 
         colorType: 'info' 
       }));
+      const radarCard = StatCardComponent.create({ 
+        icon: '', 
+        label: 'Radar Kritis Material', 
+        value: 'Menghitung...', 
+        colorType: 'warning' 
+      });
+      radarCard.id = 'radar-defisit-card';
+      statsGrid.appendChild(radarCard);
       statsGrid.appendChild(StatCardComponent.create({ 
-        icon: dangerCount > 0 ? '🚨' : '✅', 
-        label: 'Radar Defisit Line', 
-        value: dangerCount > 0 ? `${dangerCount} Kritis` : 'Aman', 
-        colorType: dangerCount > 0 ? 'danger' : 'success' 
-      }));
-      statsGrid.appendChild(StatCardComponent.create({ 
-        icon: '🏢', 
+        icon: '', 
         label: 'Kapasitas Transit', 
         value: `\u200b${transitPtg}%`, 
         colorType: transitStatus 
@@ -218,11 +568,29 @@ const DashboardPage = (() => {
       
       // Restoring glass-card wrapping for stats
       const statsCards = statsGrid.querySelectorAll('.stat-card');
-      statsCards.forEach(card => card.classList.add('glass-card'));
-      
-      if (!isDeliveryView) {
-        page.appendChild(statsGrid);
-      }
+
+
+
+  const colors = 
+    statsCards.forEach((card, index) => {
+  card.classList.add('pmc-stat-card');
+
+  const colors = [
+    '#6c5ce7',
+    '#0984e3',
+    '#f59e0b',
+    '#00b894'
+  ];
+
+  card.style.setProperty(
+    '--pmc-card-color',
+    colors[index] || '#6c5ce7'
+  );
+});
+
+if (!isDeliveryView) {
+  page.appendChild(statsGrid);
+}
 
       // ── Charts Row ──
       const chartsRow = document.createElement('div');
@@ -331,8 +699,7 @@ const DashboardPage = (() => {
       }
 
       // ── Delivery Widget ──
-      // Ensure fresh delivery data is loaded before rendering progress
-      await PMCStore.loadActiveDeliveriesFromAPI();
+      // PERF: Delivery data sudah di-load oleh /dashboard/init, TIDAK PERLU fetch ulang
       const deliverySection = document.createElement('div');
       deliverySection.className = 'section';
       await renderDeliveryWidget(deliverySection);
@@ -358,26 +725,22 @@ const DashboardPage = (() => {
       ringsWrapper.style.cssText = 'display:flex; justify-content:space-around; align-items:center; flex-wrap:wrap; gap:var(--sp-5);';
       
       const shifts = [
-        { key: 'SH1', label: 'Shift 1', color: '#6c5ce7', glow: 'rgba(108, 92, 231, 0.7)' }, // Purple
-        { key: 'SH2', label: 'Shift 2', color: '#00e0a3', glow: 'rgba(0, 224, 163, 0.7)' }, // Emerald
-        { key: 'SH3', label: 'Shift 3', color: '#00d2ff', glow: 'rgba(0, 210, 255, 0.7)' }  // Cyan
+        { key: 'SH1', label: 'Shift 1', color: '#6c5ce7', glow: 'rgba(108, 92, 231, 0.7)' },
+        { key: 'SH2', label: 'Shift 2', color: '#00e0a3', glow: 'rgba(0, 224, 163, 0.7)' },
+        { key: 'SH3', label: 'Shift 3', color: '#00d2ff', glow: 'rgba(0, 210, 255, 0.7)' }
       ];
 
-      // We use a for-of loop so we can await calculateShiftProgress
-      for (const sh of shifts) {
-        const pct = await PMCStore.calculateShiftProgress(sh.key, dashboardSelectedDate);
-        // Using conic-gradient to draw the dynamic percentage ring
-        const conic = `conic-gradient(${sh.color} ${pct}%, transparent 0)`;
-        
+      // PERF: Render skeleton rings immediately, fill data later
+      shifts.forEach(sh => {
         ringsWrapper.innerHTML += `
-          <div class="radial-ring-container">
-            <div class="radial-ring" style="background:${conic}; --ring-glow:${sh.glow};">
-              <span class="radial-ring-value">${pct}%</span>
+          <div class="radial-ring-container" id="ring-${sh.key}">
+            <div class="radial-ring" style="background:conic-gradient(var(--bg-card) 100%, transparent 0); --ring-glow:transparent;">
+              <span class="radial-ring-value">...</span>
             </div>
-            <span class="radial-ring-label" style="color:${sh.color}; text-shadow:0 0 5px ${sh.glow};">${sh.label}</span>
+            <span class="radial-ring-label" style="color:${sh.color};">${sh.label}</span>
           </div>
         `;
-      }
+      });
       
       ringsSection.appendChild(ringsWrapper);
       if (!isIframe) {
@@ -392,14 +755,14 @@ const DashboardPage = (() => {
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:var(--sp-5);">
           <div>
             <h3 style="font-size:var(--fs-md); font-weight:700; color:var(--text-primary); display:flex; align-items:center; gap:8px;">
-              <span style="font-size:1.2rem;">🚨</span> Status Prioritas Request ke Gudang
+              <span style="font-size:1.2rem;"></span> Status Prioritas Request ke Gudang
             </h3>
             <p style="font-size:var(--fs-xs); color:var(--text-secondary); margin-top:2px;">Monitor stok aktual vs buffer pengiriman per jam</p>
           </div>
         </div>
         <div id="priority-grid-container" class="priority-grid">
           <div class="priority-card priority-card--safe">
-            <div style="font-size:1.8rem; margin-bottom:var(--sp-2);">✅</div>
+            <div style="font-size:1.8rem; margin-bottom:var(--sp-2);"></div>
             <div style="font-weight:700; font-size:var(--fs-base); color:#00e0a3;">Semua Level Material Aman</div>
             <div style="font-size:var(--fs-xs); color:var(--text-secondary); margin-top:4px;">Stok transit mencukupi kebutuhan buffer pengiriman</div>
           </div>
@@ -408,42 +771,6 @@ const DashboardPage = (() => {
       if (!isIframe) {
         page.appendChild(prioritySection);
       }
-
-      // Async: try to load real priority data in the background
-      (async () => {
-        try {
-          const dateStr = getLogicalDateStr();
-          const alerts = await PMCStore.getPriorityAlerts(dateStr);
-          const gridEl = document.getElementById('priority-grid-container');
-          if (!gridEl || alerts.length === 0) return; // keep safe card
-
-          gridEl.innerHTML = '';
-          alerts.forEach(p => {
-            const isKritis = p.status === 'KRITIS';
-            const card = document.createElement('div');
-            card.className = `priority-card ${isKritis ? 'priority-card--kritis' : 'priority-card--warning'}`;
-            card.innerHTML = `
-              <div class="priority-status ${isKritis ? 'priority-status--kritis' : 'priority-status--warning'}">
-                ${isKritis ? '🔴' : '🟡'} STATUS: ${p.status}
-              </div>
-              <div class="priority-material">
-                ${p.material}
-                <span class="priority-block-badge">📍 ${p.blockLabel}</span>
-              </div>
-              <div class="priority-details">
-                <div>Stok: <strong>${PMCStore.formatNumber(p.actual)} Pcs</strong></div>
-                ${p.incoming > 0 ? `<div style="color:#00d2ff">OTW: <strong>${PMCStore.formatNumber(p.incoming)}</strong></div>` : ''}
-              </div>
-              <div class="priority-footer">
-                Kirim: <strong>${p.bufferPallets} Palet</strong> (@ ${PMCStore.formatNumber(p.palletQty)} pcs)
-              </div>
-            `;
-            gridEl.appendChild(card);
-          });
-        } catch (e) {
-          console.warn('Priority alerts:', e.message);
-        }
-      })();
 
       // ── Recent Schedules (Solid Table) ──
       const recentSection = document.createElement('div');
@@ -465,11 +792,109 @@ const DashboardPage = (() => {
 
       container.appendChild(page);
 
+      // ── DEFERRED RENDER: Background Data Fetching ──
+      // Gunakan yield (jeda) antar perhitungan berat agar browser tidak freeze
+      const yieldToUI = () => new Promise(r => setTimeout(r, 0));
+      
+      setTimeout(async () => {
+        try {
+          // 1. Shift Progress Rings (satu per satu dengan jeda)
+          const shifts = [
+            { key: 'SH1', label: 'Shift 1', color: '#6c5ce7', glow: 'rgba(108, 92, 231, 0.7)' },
+            { key: 'SH2', label: 'Shift 2', color: '#00e0a3', glow: 'rgba(0, 224, 163, 0.7)' },
+            { key: 'SH3', label: 'Shift 3', color: '#00d2ff', glow: 'rgba(0, 210, 255, 0.7)' }
+          ];
+          
+          for (const sh of shifts) {
+            const pct = await PMCStore.calculateShiftProgress(sh.key, dashboardSelectedDate);
+            const container = document.getElementById(`ring-${sh.key}`);
+            if (container) {
+              const conic = `conic-gradient(${sh.color} ${pct}%, transparent 0)`;
+              container.querySelector('.radial-ring').style.background = conic;
+              container.querySelector('.radial-ring').style.setProperty('--ring-glow', sh.glow);
+              container.querySelector('.radial-ring-value').innerText = `${pct}%`;
+              container.querySelector('.radial-ring-label').style.textShadow = `0 0 5px ${sh.glow}`;
+            }
+            await yieldToUI(); // Jeda: biarkan browser bernafas
+          }
+
+          await yieldToUI(); // Jeda sebelum perhitungan berat berikutnya
+
+          // 2. Priority Grid Alerts
+          const fetchedAlerts = await PMCStore.getPriorityAlerts(dashboardSelectedDate);
+          
+          await yieldToUI(); // Jeda sebelum DOM update
+
+          // Update Radar Widget
+          const radarCard = document.getElementById('radar-defisit-card');
+          if (radarCard && fetchedAlerts) {
+            const kritisCount = fetchedAlerts.filter(a => a.status === 'KRITIS').length;
+            const newRadar = StatCardComponent.create({
+              icon: kritisCount > 0 ? '' : '',
+              label: 'Radar Kritis Material',
+              value: kritisCount > 0 ? `${kritisCount} Kritis` : 'Aman',
+              colorType: kritisCount > 0 ? 'danger' : 'success'
+            });
+            newRadar.id = 'radar-defisit-card';
+            newRadar.classList.add('glass-card');
+            radarCard.replaceWith(newRadar);
+          }
+
+          const gridEl = document.getElementById('priority-grid-container');
+          if (gridEl && fetchedAlerts && fetchedAlerts.length > 0) {
+            gridEl.innerHTML = '';
+            fetchedAlerts.forEach(p => {
+              const isKritis = p.status === 'KRITIS';
+              const card = document.createElement('div');
+              card.className = `priority-card ${isKritis ? 'priority-card--kritis' : 'priority-card--warning'}`;
+              card.innerHTML = `
+                <div class="priority-status ${isKritis ? 'priority-status--kritis' : 'priority-status--warning'}">
+                  ${isKritis ? '🔴' : '🟡'} STATUS: ${p.status}
+                </div>
+                <div class="priority-material">
+                  ${p.material}
+                  <span class="priority-block-badge">📍 ${p.blockLabel}</span>
+                </div>
+                <div class="priority-details">
+                  <div>Stok: <strong>${PMCStore.formatNumber(p.actual)} Pcs</strong></div>
+                  ${p.incoming > 0 ? `<div style="color:#00d2ff">OTW: <strong>${PMCStore.formatNumber(p.incoming)}</strong></div>` : ''}
+                </div>
+                <div class="priority-footer">
+                  Kirim: <strong>${p.bufferPallets} Palet</strong> (@ ${PMCStore.formatNumber(p.palletQty)} pcs)
+                </div>
+              `;
+              gridEl.appendChild(card);
+            });
+          }
+
+          await yieldToUI(); // Jeda sebelum delivery widget
+
+          // 3. Update Delivery Widget Progress
+          const { shiftKey: curShift, currentSlot: curSlot } = getCurrentShiftAndSlot();
+          let delPct = 0;
+          if (curSlot) {
+            delPct = await calculateSlotProgress(curShift, curSlot.id);
+          } else {
+            delPct = await PMCStore.calculateShiftProgress(curShift);
+          }
+          
+          const delTextEl = document.getElementById('delivery-widget-progress');
+          const delBarEl = document.getElementById('delivery-widget-bar');
+          if (delTextEl) delTextEl.innerText = `${delPct}%`;
+          if (delBarEl) delBarEl.style.width = `${delPct}%`;
+
+        } catch(e) {
+          console.warn('Deferred render error:', e.message);
+        }
+      }, 50);
+
       // No more interval polling here.
       // Socket.io 'data_sync_required' automatically handles updates via top listener.
     } catch (err) {
       console.error('Dashboard error:', err);
       container.innerHTML = `<div class="alert alert-danger" style="margin:20px;">Gagal memuat data: ${err.message}</div>`;
+    } finally {
+      _isRendering = false;
     }
     TopbarComponent.render('/dashboard');
   }
@@ -482,13 +907,9 @@ const DashboardPage = (() => {
   async function renderDeliveryWidget(container) {
     const { shiftKey, shiftLabel, currentSlot, nextSlot, now, slots } = getCurrentShiftAndSlot();
     const dateStr = getLogicalDateStr();
-    // ✅ Hitung progress KHUSUS slot yang berjalan saat ini (berdasarkan target PCS & realisasi PCS)
-    let progressPct = 0;
-    if (currentSlot) {
-      progressPct = await calculateSlotProgress(shiftKey, currentSlot.id);
-    } else {
-      progressPct = await PMCStore.calculateShiftProgress(shiftKey);
-    }
+    
+    // Progress calculation is DEFERRED to prevent blocking initial render.
+    let progressPct = '...';
 
     // Juga ambil info detail delivery slot aktif untuk ditampilkan di timeline
     const deliveryId = `${dateStr}_${shiftKey}_${currentSlot ? currentSlot.id : 1}`;
@@ -519,13 +940,13 @@ const DashboardPage = (() => {
     let slotsHtml = '';
     slots.forEach(s => {
       let status = 'upcoming';
-      let icon = '⏳';
+      let icon = '';
       if (currentSlot && s.id === currentSlot.id) {
         status = 'active';
         icon = '🔴';
       } else if (currentSlot && s.id < currentSlot.id) {
         status = 'completed';
-        icon = '✅';
+        icon = '';
       }
       
       const bgMap = {
@@ -643,15 +1064,15 @@ const DashboardPage = (() => {
         <!-- Progress Bar -->
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:var(--sp-3);">
           <span style="font-size:var(--fs-sm); color:var(--text-secondary);">Progress Pengiriman</span>
-          <span style="font-weight:700; font-size:var(--fs-lg); text-shadow: 0 0 10px var(--accent-glow);">${progressPct}%</span>
+          <span id="delivery-widget-progress" style="font-weight:700; font-size:var(--fs-lg); text-shadow: 0 0 10px var(--accent-glow);">${progressPct}%</span>
         </div>
         <div style="height:10px; background:var(--bg-surface-2); border-radius:5px; overflow:hidden; margin-bottom:var(--sp-5);">
-          <div style="height:100%; width:${progressPct}%; background:var(--accent); transition: width 0.5s ease;"></div>
+          <div id="delivery-widget-bar" style="height:100%; width:${progressPct === '...' ? 0 : progressPct}%; background:var(--accent); transition: width 0.5s ease;"></div>
         </div>
 
         <!-- Slot Timeline -->
         <div style="margin-bottom:var(--sp-3);">
-          <div style="font-size:var(--fs-xs); color:var(--text-secondary); margin-bottom:var(--sp-3); font-weight:600; text-transform:uppercase; letter-spacing:1px;">📋 Timeline Pengiriman ${shiftLabel}</div>
+          <div style="font-size:var(--fs-xs); color:var(--text-secondary); margin-bottom:var(--sp-3); font-weight:600; text-transform:uppercase; letter-spacing:1px;">Timeline Pengiriman ${shiftLabel}</div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             ${slotsHtml}
           </div>
@@ -659,8 +1080,8 @@ const DashboardPage = (() => {
 
         <!-- Current & Next Info -->
         <div style="display:flex; justify-content:space-between; font-size:var(--fs-sm); color:var(--text-secondary); padding-top:var(--sp-3); border-top:1px solid rgba(255,255,255,0.06);">
-          <span>🟢 Aktif: ${currentSlot ? `Group ${currentSlot.id} (${currentSlot.label})` : 'N/A'}</span>
-          <span>⏭️ Selanjutnya: ${nextSlot ? `Group ${nextSlot.id} (${nextSlot.label})` : 'Shift Selesai'}</span>
+          <span>Aktif: ${currentSlot ? `Group ${currentSlot.id} (${currentSlot.label})` : 'N/A'}</span>
+          <span>⏭Selanjutnya: ${nextSlot ? `Group ${nextSlot.id} (${nextSlot.label})` : 'Shift Selesai'}</span>
         </div>
       </div>
     `;

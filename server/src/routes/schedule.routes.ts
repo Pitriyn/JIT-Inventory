@@ -1,5 +1,6 @@
 import { Router, Request, Response } from "express";
 import * as scheduleService from "../services/schedule.service.js";
+import { invalidateDashboardCache } from "./dashboard.routes.js";
 
 const router = Router();
 
@@ -16,21 +17,25 @@ router.get("/dates", async (_req: Request, res: Response) => {
 
 router.post("/import", async (req: Request, res: Response) => {
   const result = await scheduleService.importSchedules(req.body.items);
+  invalidateDashboardCache(); // Reset cache setelah upload jadwal baru
   res.status(201).json(result);
 });
 
 router.put("/:id", async (req: Request, res: Response) => {
   const sched = await scheduleService.updateSchedule(req.params.id, req.body);
+  invalidateDashboardCache();
   res.json(sched);
 });
 
 router.delete("/:id", async (req: Request, res: Response) => {
   await scheduleService.deleteSchedule(req.params.id);
+  invalidateDashboardCache();
   res.json({ success: true });
 });
 
 router.post("/convert/:date", async (req: Request, res: Response) => {
   await scheduleService.markDateConverted(req.params.date);
+  invalidateDashboardCache();
   res.json({ success: true });
 });
 

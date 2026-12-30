@@ -98,7 +98,7 @@ import './core.js';
 
     // Map frontend keys to backend expectations
     const payload = layout.map(b => ({
-      blockNumber: b.blockNumber || b.id, // fallback if blockNumber isn't populated
+      blockCode: b.blockCode || b.id, // fallback if blockCode isn't populated
       skuCategories: b.skuCategories || [],
       rows: b.rows.map(r => ({
         rowNumber: r.rowNumber || r.id,
@@ -190,11 +190,11 @@ import './core.js';
       // Clean up deleted layout blocks and old mock data (ids not present in active PMCStore.blockLayout)
       PMCStore.stockChecks[date].blocks = existing.filter(eb => PMCStore.blockLayout.some(lb => lb.id === eb.id));
       PMCStore.stockChecks[date].blocks.sort((a, b) => {
-        // Safe numerical sorting for UI if blockNumbers are present
+        // Safe numerical sorting for UI if blockCodes are present
         const lb_a = PMCStore.blockLayout.find(lb => lb.id === a.id);
         const lb_b = PMCStore.blockLayout.find(lb => lb.id === b.id);
-        const bnA = lb_a && lb_a.blockNumber ? lb_a.blockNumber : 999;
-        const bnB = lb_b && lb_b.blockNumber ? lb_b.blockNumber : 999;
+        const bnA = lb_a && lb_a.blockCode ? lb_a.blockCode : 999;
+        const bnB = lb_b && lb_b.blockCode ? lb_b.blockCode : 999;
         return bnA - bnB;
       });
     }
@@ -245,34 +245,64 @@ import './core.js';
 
   
 
+  // In-flight request deduplication map
+  const _inflight = {};
+
   async function loadTransitInfoFromAPI() {
-    try {
-      const res = await PMCStore.safeFetch(`${PMCStore.API_BASE}/transit/info?t=${Date.now()}`);
-      if (res.ok) {
-        PMCStore.transitInfoCache = await res.json();
-        
-        // Hydrate the legacy PMCStore.transitStock object so unmigrated features don't break during Phase 1
-        PMCStore.transitStock = {};
-        if (PMCStore.transitInfoCache.blocks) {
-           PMCStore.transitInfoCache.blocks.forEach(b => {
-             PMCStore.transitStock[b.id] = {};
-             b.rows.forEach(r => {
-               PMCStore.transitStock[b.id][r.id] = { material: r.material, qty: r.qty, pcs: (r.qty * PMCStore.getPalletQty(r.material)) };
+    // Deduplicate: if already in-flight, return the existing promise
+    if (_inflight.transitInfo) return _inflight.transitInfo;
+
+    _inflight.transitInfo = (async () => {
+      try {
+        // Run all 3 API calls in PARALLEL instead of sequentially
+        const [resInfo, resUsed, resInventory] = await Promise.all([
+          PMCStore.safeFetch(`${PMCStore.API_BASE}/transit/info?t=${Date.now()}`),
+          PMCStore.safeFetch(`${PMCStore.API_BASE}/transit/used-barcodes`),
+          PMCStore.safeFetch(`${PMCStore.API_BASE}/transit/inventory`)
+        ]);
+
+        // Process transit info
+        if (resInfo.ok) {
+          PMCStore.transitInfoCache = await resInfo.json();
+          
+          // Hydrate the legacy PMCStore.transitStock object so unmigrated features don't break during Phase 1
+          PMCStore.transitStock = {};
+          if (PMCStore.transitInfoCache.blocks) {
+             PMCStore.transitInfoCache.blocks.forEach(b => {
+               PMCStore.transitStock[b.id] = {};
+               b.rows.forEach(r => {
+                 PMCStore.transitStock[b.id][r.id] = { material: r.material, qty: r.qty, pcs: (r.qty * PMCStore.getPalletQty(r.material)) };
+               });
              });
-           });
+          }
         }
+
+        // Process used barcodes
+        if (resUsed.ok) {
+          const dataUsed = await resUsed.json();
+          Array.isArray(dataUsed) && dataUsed.forEach(b => PMCStore.usedBarcodes.add(b.barcode));
+        }
+
+        // Process transit inventory
+        if (resInventory.ok) {
+          const data = await resInventory.json();
+          PMCStore.transitInventory = (data || []).map(d => ({
+            ...d,
+            material: d.materialName,
+            rowId: d.blockRowId
+          }));
+          PMCStore.emit('transitChanged');
+        }
+      } catch (err) {
+        console.warn('Error fetching transit info:', err);
+      } finally {
+        delete _inflight.transitInfo;
       }
-      const resUsed = await PMCStore.safeFetch(`${PMCStore.API_BASE}/transit/used-barcodes`);
-      if (resUsed.ok) {
-        const dataUsed = await resUsed.json();
-        Array.isArray(dataUsed) && dataUsed.forEach(b => PMCStore.usedBarcodes.add(b.barcode));
-      }
-    } catch (err) {
-      console.warn('Error fetching transit info/used barcodes:', err);
-    }
-    // Always sync barcodes too
-    await PMCStore.loadTransitInventoryFromAPI();
+    })();
+
+    return _inflight.transitInfo;
   }
+
 
   let materialRecehList = [];
 
@@ -356,7 +386,7 @@ import './core.js';
     candidates.sort((a, b) => a.qty - b.qty);
     
     const formatAllocation = (c) => {
-      const bNum = (c.block.blockNumber !== undefined && c.block.blockNumber !== null) ? c.block.blockNumber : (c.block.id ? c.block.id.split('-')[0] : '?');
+      const bNum = (c.block.blockCode !== undefined && c.block.blockCode !== null) ? c.block.blockCode : (c.block.id ? c.block.id.split('-')[0] : '?');
       const rNum = (c.row.rowNumber !== undefined && c.row.rowNumber !== null) ? c.row.rowNumber : (c.row.id ? c.row.id.split('-')[0] : '?');
       return { blockId: bNum, rowId: rNum, _originalBlockId: c.block.id, _originalRowId: c.row.id };
     };
@@ -434,20 +464,26 @@ import './core.js';
   }
 
   async function loadActiveDeliveriesFromAPI() {
-    try {
-      const res = await PMCStore.safeFetch(`${PMCStore.API_BASE}/delivery`);
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data)) {
-           PMCStore.activeDeliveries = data.map(_mapBackendDelivery);
-        } else {
-           PMCStore.activeDeliveries = [];
+    if (_inflight.deliveries) return _inflight.deliveries;
+    _inflight.deliveries = (async () => {
+      try {
+        const res = await PMCStore.safeFetch(`${PMCStore.API_BASE}/delivery`);
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data)) {
+             PMCStore.activeDeliveries = data.map(_mapBackendDelivery);
+          } else {
+             PMCStore.activeDeliveries = [];
+          }
+          PMCStore.emit('deliveryChanged');
         }
-        PMCStore.emit('deliveryChanged');
+      } catch (err) {
+        console.warn('Error fetching active deliveries', err);
+      } finally {
+        delete _inflight.deliveries;
       }
-    } catch (err) {
-      console.warn('Error fetching active deliveries', err);
-    }
+    })();
+    return _inflight.deliveries;
   }
 
   async function getOrCreateDelivery(date, shiftKey, slotId, forceRefresh = false) {

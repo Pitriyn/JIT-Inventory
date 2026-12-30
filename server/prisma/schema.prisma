@@ -45,7 +45,7 @@ model Sku {
 model BomComponent {
   id           String  @id @default(dbgenerated("NEWID()")) @db.UniqueIdentifier
   skuId        String  @map("sku_id") @db.UniqueIdentifier
-  line         String? @db.VarChar(10)
+  line         String? @db.VarChar(100)
   materialName String  @map("material_name") @db.VarChar(255)
   coefficient  Decimal @db.Decimal(12, 9)
   uom          String  @db.VarChar(20)
@@ -91,7 +91,7 @@ model UomConversion {
 // ═══════════════════════════════════════════
 model BlockLayout {
   id          String  @id @default(dbgenerated("NEWID()")) @db.UniqueIdentifier
-  blockNumber Int     @unique @map("block_number")
+  blockCode   String  @unique @map("block_code") @db.VarChar(10)
   skuCategories String? @map("sku_categories")  @db.VarChar(1000)
   sortOrder     Int?    @default(0) @map("sort_order")
 
@@ -172,6 +172,8 @@ model Delivery {
   items DeliveryItem[]
   scans DeliveryScan[]
 
+  @@index([date])
+  @@index([createdAt])
   @@map("deliveries")
 }
 
@@ -203,6 +205,7 @@ model DeliveryScan {
   delivery     Delivery     @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
   deliveryItem DeliveryItem @relation(fields: [deliveryItemId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
+  @@index([scannedAt])
   @@map("delivery_scans")
 }
 
@@ -308,6 +311,8 @@ model Schedule {
   status    String   @default("pending") @db.VarChar(20)
   createdAt DateTime @default(now()) @map("created_at")
 
+  @@index([date])
+  @@index([skuId])
   @@map("schedules")
 }
 
@@ -334,6 +339,7 @@ model TransitInventory {
 
   @@index([barcode])
   @@index([materialName])
+  @@index([createdAt])
   @@map("transit_inventory")
 }
 
@@ -372,6 +378,8 @@ model StockMutation {
   @@index([barcode])
   @@index([blockRowId])
   @@index([source])
+  @@index([date])
+  @@index([createdAt])
   @@map("stock_mutations")
 }
 
@@ -380,6 +388,7 @@ model UsedBarcode {
   barcode String   @unique @db.VarChar(50)
   usedAt  DateTime @default(now()) @map("used_at")
 
+  @@index([usedAt])
   @@map("used_barcodes")
 }
 
@@ -424,6 +433,7 @@ model WarehouseInventory {
 
   @@index([materialName])
   @@index([dateIn])
+  @@index([createdAt])
   @@map("warehouse_inventory")
 }
 

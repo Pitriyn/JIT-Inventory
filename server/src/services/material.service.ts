@@ -4,36 +4,51 @@ import * as masterService from "./master.service.js";
 import * as scheduleService from "./schedule.service.js";
 
 // ═══════════════════════════════════════════
+//  IN-MEMORY CACHE (30s TTL)
+// ═══════════════════════════════════════════
+const _cache: Record<string, { data: any; ts: number }> = {};
+const CACHE_TTL = 30_000; // 30 seconds
+
+function getCached(key: string) {
+  const entry = _cache[key];
+  if (entry && Date.now() - entry.ts < CACHE_TTL) return entry.data;
+  return null;
+}
+
+function setCache(key: string, data: any) {
+  _cache[key] = { data, ts: Date.now() };
+}
+
+// ═══════════════════════════════════════════
 //  STOCK BALANCE FROM STOCK CHECKS
 // ═══════════════════════════════════════════
-async function sumStockFromCheck(checkDate: string): Promise<Record<string, number>> {
-  const check = await db.stockCheck.findFirst({ where: { checkDate: new Date(checkDate) } });
-  if (!check) return {};
-
+async function sumStockFromCheckId(checkId: string): Promise<Record<string, number>> {
   const entries = await db.stockCheckEntry.findMany({
-    where: { stockCheckId: check.id },
+    where: { stockCheckId: checkId },
     select: { quantity: true, blockRowId: true }
   });
 
-  // Get block row materials
+  if (entries.length === 0) return {};
+
+  // Batch load all block rows at once (fixes N+1 query)
   const rowIds = [...new Set(entries.map((e: any) => e.blockRowId))];
+  const rows = await db.blockRow.findMany({
+    where: { id: { in: rowIds } },
+    select: { id: true, materialName: true }
+  });
+  const rowMap = new Map(rows.map((r: any) => [r.id, r.materialName]));
+
   const stockSum: Record<string, number> = {};
-
-  for (const rowId of rowIds) {
-    const row = await db.blockRow.findUnique({ where: { id: rowId } });
-    if (!row || !row.materialName) continue;
-
-    const rowEntries = entries.filter((e: any) => e.blockRowId === rowId);
-    for (const entry of rowEntries) {
-      if (entry.quantity !== null && entry.quantity !== undefined) {
-        const val = parseFloat(String(entry.quantity));
-        if (!isNaN(val)) {
-          stockSum[row.materialName] = (stockSum[row.materialName] || 0) + val;
-        }
+  for (const entry of entries) {
+    const materialName = rowMap.get(entry.blockRowId);
+    if (!materialName) continue;
+    if (entry.quantity !== null && entry.quantity !== undefined) {
+      const val = parseFloat(String(entry.quantity));
+      if (!isNaN(val)) {
+        stockSum[materialName] = (stockSum[materialName] || 0) + val;
       }
     }
   }
-
   return stockSum;
 }
 
@@ -45,17 +60,25 @@ export async function getStockBalanceForDate(date: string): Promise<Record<strin
     return {};
   }
 
-  // Check today's stock first
-  const todayStock = await sumStockFromCheck(date);
-  if (Object.keys(todayStock).length > 0) return todayStock;
-
-  // Look back up to 7 days for carry-over
-  for (let i = 1; i <= 7; i++) {
+  // Build date range: today + 7 days back
+  const dates: Date[] = [];
+  for (let i = 0; i <= 7; i++) {
     const d = new Date(date + "T00:00:00");
     d.setDate(d.getDate() - i);
-    const prevDate = d.toISOString().split("T")[0];
-    const prevStock = await sumStockFromCheck(prevDate);
-    if (Object.keys(prevStock).length > 0) return prevStock;
+    dates.push(d);
+  }
+
+  // Single query to find ALL stock checks within the 8-day window (fixes N+1 lookback)
+  const checks = await db.stockCheck.findMany({
+    where: { checkDate: { in: dates } },
+    select: { id: true, checkDate: true },
+    orderBy: { checkDate: 'desc' }
+  });
+
+  // Use the most recent check that has data
+  for (const check of checks) {
+    const stockSum = await sumStockFromCheckId(check.id);
+    if (Object.keys(stockSum).length > 0) return stockSum;
   }
 
   return {};
@@ -67,10 +90,16 @@ export async function getStockBalanceForDate(date: string): Promise<Record<strin
 async function allocateFromWMS(material: string, requiredPcs: number) {
   if (requiredPcs <= 0) return { batches: [], totalSPB: 0 };
 
-  const availableStock = await db.warehouseInventory.findMany({
+  const availableStockRaw = await db.warehouseInventory.findMany({
     where: { materialName: material },
     orderBy: { dateIn: 'asc' }
   });
+  // Convert Prisma Decimal fields to plain JS numbers to prevent arithmetic bugs
+  const availableStock = availableStockRaw.map((b: any) => ({
+    ...b,
+    qtyPerPallet: b.qtyPerPallet ? Number(b.qtyPerPallet) : null,
+    palletsAvailable: Number(b.palletsAvailable)
+  }));
 
   let remaining = requiredPcs;
   const batches: Array<{ supplier: string; qtyPerPallet: number; pallets: number; pcs: number }> = [];
@@ -124,14 +153,43 @@ async function allocateFromWMS(material: string, requiredPcs: number) {
 //  MATERIAL REQUIREMENTS CALCULATION
 // ═══════════════════════════════════════════
 export async function getMaterialRequirements(date: string) {
-  const summary = await scheduleService.getShiftSummary(date);
-  const stockBalance = await getStockBalanceForDate(date);
+  // Return cached result if available (prevents duplicate calculation for hourly-distribution)
+  const cacheKey = `matReq_${date}`;
+  const cached = getCached(cacheKey);
+  if (cached) return cached;
 
+  // Get raw schedules (per line) instead of aggregated shift summary
+  const [schedules, stockBalance] = await Promise.all([
+    db.schedule.findMany({ where: { date: new Date(date) } }),
+    getStockBalanceForDate(date)
+  ]);
+
+  // Group schedules by SKU + Line to handle multi-line correctly
+  const lineGroups: Record<string, { skuId: string; line: string; sh1: number; sh2: number; sh3: number }> = {};
+  for (const s of schedules) {
+    const key = `${s.skuId}__${s.line}`;
+    if (!lineGroups[key]) lineGroups[key] = { skuId: s.skuId, line: s.line, sh1: 0, sh2: 0, sh3: 0 };
+    lineGroups[key].sh1 += s.sh1;
+    lineGroups[key].sh2 += s.sh2;
+    lineGroups[key].sh3 += s.sh3;
+  }
+
+  const lineGroupArr = Object.values(lineGroups);
   const perSku: Array<any> = [];
   const grouped: Record<string, any> = {};
 
-  for (const item of summary) {
-    const bom = await masterService.getBomBySkuId(item.skuId);
+  // Fetch line-filtered BOMs concurrently
+  const bomPromises = lineGroupArr.map(item => masterService.getBomBySkuCodeAndLine(item.skuId, item.line));
+  const bomResults = await Promise.all(bomPromises);
+
+  // Also fetch SKU names concurrently
+  const skuNamePromises = lineGroupArr.map(item => masterService.getSkuByCode(item.skuId));
+  const skuNameResults = await Promise.all(skuNamePromises);
+
+  for (let i = 0; i < lineGroupArr.length; i++) {
+    const item = lineGroupArr[i];
+    const bom = bomResults[i];
+    const sku = skuNameResults[i];
     if (!bom || bom.length === 0) continue;
 
     const skuMaterials: Array<any> = [];
@@ -169,7 +227,8 @@ export async function getMaterialRequirements(date: string) {
 
     perSku.push({
       skuId: item.skuId,
-      skuName: item.skuName,
+      skuName: (sku?.name || item.skuId) + (item.line ? ` [Line ${item.line}]` : ''),
+      line: item.line,
       sh1: item.sh1,
       sh2: item.sh2,
       sh3: item.sh3,
@@ -177,9 +236,8 @@ export async function getMaterialRequirements(date: string) {
     });
   }
 
-  // Add pallet info and FIFO allocation
-  const groupedArr = [];
-  for (const g of Object.values(grouped)) {
+  // Add pallet info and FIFO allocation concurrently
+  const groupedArr = await Promise.all(Object.values(grouped).map(async (g: any) => {
     g.sisaStok = stockBalance[g.name] || 0;
     g.total = Math.max(0, g.rawTotal - g.sisaStok);
 
@@ -187,16 +245,18 @@ export async function getMaterialRequirements(date: string) {
     const palletQty = allocation.batches.length > 0 ? allocation.batches[0].qtyPerPallet : await masterService.getPalletQty(g.name);
     const palletCount = allocation.batches.reduce((sum: number, b: any) => sum + b.pallets, 0);
 
-    groupedArr.push({
+    return {
       ...g,
       batches: allocation.batches,
       palletQty,
       palletCount,
       totalSPB: allocation.totalSPB,
-    });
-  }
+    };
+  }));
 
-  return { perSku, grouped: groupedArr };
+  const result = { perSku, grouped: groupedArr };
+  setCache(cacheKey, result);
+  return result;
 }
 
 // ═══════════════════════════════════════════
@@ -207,9 +267,14 @@ export async function getLineMaterialRequirements(date: string) {
 
   const agg: Record<string, any> = {};
 
-  for (const s of filtered) {
-    const bom = await masterService.getBomBySkuId(s.skuId);
-    if (!bom) continue;
+  // Fetch line-filtered BOMs concurrently
+  const bomPromises = filtered.map(s => masterService.getBomBySkuCodeAndLine(s.skuId, s.line));
+  const bomResults = await Promise.all(bomPromises);
+
+  for (let i = 0; i < filtered.length; i++) {
+    const s = filtered[i];
+    const bom = bomResults[i];
+    if (!bom || bom.length === 0) continue;
 
     for (const comp of bom) {
       const coeff = parseFloat(String(comp.coefficient));
@@ -257,7 +322,8 @@ export async function getHourlyDistribution(date: string) {
 
     const palletQueue: Array<{ supplier: string; qty: number }> = [];
     mat.batches.forEach((b: any) => {
-      for (let i = 0; i < b.pallets; i++) palletQueue.push({ supplier: b.supplier, qty: b.qtyPerPallet });
+      const pQty = Number(b.qtyPerPallet) || 0;
+      for (let i = 0; i < b.pallets; i++) palletQueue.push({ supplier: b.supplier, qty: pQty });
     });
 
     let sisaR = mat.sisaStok;

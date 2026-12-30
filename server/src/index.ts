@@ -8,6 +8,7 @@ import { errorHandler } from "./middleware/error.middleware.js";
 import { ensureCounters } from "./services/warehouse.service.js";
 import { createServer } from "http";
 import { initSocketServer } from "./config/socket.js";
+import compression from "compression";
 
 const app = express();
 const httpServer = createServer(app);
@@ -20,6 +21,7 @@ initSocketServer(httpServer);
 const origins = env.CORS_ORIGIN.includes(",") ? env.CORS_ORIGIN.split(",") : env.CORS_ORIGIN;
 app.use(cors({ origin: origins, credentials: true }));
 app.use(express.json({ limit: "10mb" }));
+app.use(compression()); // Compress API responses using gzip/brotli
 
 // Request Logger
 app.use((req, _res, next) => {
@@ -39,9 +41,11 @@ app.use("/api", apiRoutes);
 // In production, Express serves the built frontend (dist/) so both API and UI
 // run on the same origin — no Vite proxy needed.
 if (env.NODE_ENV === "production") {
-  const __filename = fileURLToPath(import.meta.url);
-  const __dirname = path.dirname(__filename);
-  const distPath = path.resolve(__dirname, "../../dist");
+  // CJS: __dirname natively available; ESM: compute from import.meta.url
+  const _currentDir = (typeof __dirname !== "undefined")
+    ? __dirname
+    : path.dirname(fileURLToPath(import.meta.url));
+  const distPath = path.resolve(_currentDir, "../../dist");
 
   app.use(express.static(distPath));
 

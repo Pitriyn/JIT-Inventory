@@ -9,6 +9,7 @@ import './store/init.js';
 // ── Utility / Config ──
 import './shift-config.js';
 import './lib/barcode-printer.js';
+import './lib/notifier.js';
 
 // ── UI Components ──
 import './components/sidebar.js';
@@ -82,6 +83,16 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (!Auth.isLoggedIn()) {
     if (!window.location.hash || window.location.hash === '#/' || window.location.hash !== '#/login') {
       window.location.hash = '#/login';
+    }
+  } else {
+    // Init Notifier and hook to socket sync if logged in
+    if (window.Notifier) {
+      window.Notifier.init();
+      if (window.PMCStore) {
+        window.PMCStore.on('data_sync_required', () => {
+          window.Notifier.checkAndNotify();
+        });
+      }
     }
   }
 

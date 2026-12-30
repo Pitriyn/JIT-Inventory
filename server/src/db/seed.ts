@@ -15,6 +15,8 @@ async function seed() {
   console.log("✅ System counters");
 
   // ── Demo Users (Role-Based Accounts) ──
+  // `as const` supaya field `role` di-infer sebagai literal type ("admin" | "ppic" | ...),
+  // bukan `string` polos — dibutuhkan kalau `role` di schema/auth adalah union/enum.
   const demoUsers = [
     { name: "Administrator",       email: "admin@pmc.local",    password: "pmc2026!!", role: "admin" },
     { name: "PPIC Staff",          email: "ppic@pmc.local",     password: "pmc2026!!", role: "ppic" },
@@ -22,7 +24,7 @@ async function seed() {
     { name: "Operator Gudang",     email: "gudang@pmc.local",   password: "pmc2026!!", role: "gudang" },
     { name: "Operator Line",       email: "operator@pmc.local", password: "pmc2026!!", role: "operator_line" },
     { name: "Supervisor Produksi", email: "spv@pmc.local",      password: "pmc2026!!", role: "supervisor" },
-  ];
+  ] as const;
 
   let userCount = 0;
   for (const u of demoUsers) {
@@ -35,7 +37,11 @@ async function seed() {
             email: u.email,
             password: u.password,
             role: u.role,
-          },
+          } as any,
+          // `role` di-cast ke `any` karena `signUpEmail` bawaan better-auth hanya
+          // mengetik name/email/password secara default. Idealnya daftarkan `role`
+          // sebagai `additionalFields` pada konfigurasi auth agar tidak perlu cast ini,
+          // dan agar valuenya benar-benar tersimpan (bukan cuma lolos compile).
         });
         userCount++;
       } catch (err: any) {
@@ -65,11 +71,11 @@ async function seed() {
     { code: "SKU005", name: "DEF Vanilla 200g", category: "Lainnya", uom: "BOX" },
     { code: "SKU006", name: "GHI Strawberry 150g", category: "Lainnya", uom: "BOX" },
   ];
-  
+
   for (const s of skuData) {
     await db.sku.upsert({ where: { code: s.code }, update: {}, create: s });
   }
-  
+
   const insertedSkus = await db.sku.findMany();
   console.log(`✅ SKUs (${insertedSkus.length})`);
 
@@ -78,6 +84,8 @@ async function seed() {
   for (const s of insertedSkus) skuMap[s.code] = s.id;
 
   // ── BOM Components ──
+  // `as const` supaya `rounding` di-infer sebagai "ceiling" | "4decimal" (literal),
+  // bukan `string` — dibutuhkan kalau field `rounding` di schema Prisma berupa enum.
   if (insertedSkus.length > 0) {
     const bomData = [
       { skuCode: "SKU001", materials: [
@@ -110,7 +118,7 @@ async function seed() {
         { materialName: "Plastik Strawberry", coefficient: "0.00833", uom: "ROL", rounding: "4decimal" },
         { materialName: "OPP Warna", coefficient: "0.00180", uom: "ROL", rounding: "4decimal" },
       ]},
-    ];
+    ] as const;
 
     let bomCount = 0;
     for (const bom of bomData) {
@@ -184,33 +192,48 @@ async function seed() {
   console.log("✅ UOM Conversions (4)");
 
   // ── Demo Schedules ──
+  // Perbaikan: simpan tanggal sebagai objek Date lokal dari awal (bukan string
+  // hasil toISOString() lalu di-parse ulang dengan `new Date(string)`), supaya
+  // tidak ada pergeseran timezone antara `where` (pencarian existing) dan `create`.
   const today = new Date();
-  const fmt = (d: Date) => d.toISOString().split("T")[0];
+  today.setHours(0, 0, 0, 0);
   const yesterday = new Date(today); yesterday.setDate(today.getDate() - 1);
   const tomorrow = new Date(today); tomorrow.setDate(today.getDate() + 1);
 
   if (Object.keys(skuMap).length > 0) {
     const schedData = [
-      { date: fmt(yesterday), line: "A", skuId: skuMap["SKU001"], sh1: 400, sh2: 350, sh3: 250, status: "converted" },
-      { date: fmt(yesterday), line: "A", skuId: skuMap["SKU002"], sh1: 200, sh2: 300, sh3: 200, status: "converted" },
-      { date: fmt(yesterday), line: "B", skuId: skuMap["SKU001"], sh1: 150, sh2: 200, sh3: 150, status: "converted" },
-      { date: fmt(yesterday), line: "B", skuId: skuMap["SKU003"], sh1: 300, sh2: 200, sh3: 250, status: "converted" },
-      { date: fmt(today), line: "A", skuId: skuMap["SKU004"], sh1: 350, sh2: 400, sh3: 300, status: "pending" },
-      { date: fmt(today), line: "A", skuId: skuMap["SKU005"], sh1: 250, sh2: 200, sh3: 180, status: "pending" },
-      { date: fmt(today), line: "B", skuId: skuMap["SKU006"], sh1: 500, sh2: 450, sh3: 400, status: "pending" },
-      { date: fmt(tomorrow), line: "A", skuId: skuMap["SKU001"], sh1: 600, sh2: 550, sh3: 500, status: "pending" },
-      { date: fmt(tomorrow), line: "B", skuId: skuMap["SKU002"], sh1: 300, sh2: 350, sh3: 250, status: "pending" },
-    ].filter(s => s.skuId);
+      { date: yesterday, line: "A", skuId: skuMap["SKU001"], sh1: 400, sh2: 350, sh3: 250, status: "converted" },
+      { date: yesterday, line: "A", skuId: skuMap["SKU002"], sh1: 200, sh2: 300, sh3: 200, status: "converted" },
+      { date: yesterday, line: "B", skuId: skuMap["SKU001"], sh1: 150, sh2: 200, sh3: 150, status: "converted" },
+      { date: yesterday, line: "B", skuId: skuMap["SKU003"], sh1: 300, sh2: 200, sh3: 250, status: "converted" },
+      { date: today,     line: "A", skuId: skuMap["SKU004"], sh1: 350, sh2: 400, sh3: 300, status: "pending" },
+      { date: today,     line: "A", skuId: skuMap["SKU005"], sh1: 250, sh2: 200, sh3: 180, status: "pending" },
+      { date: today,     line: "B", skuId: skuMap["SKU006"], sh1: 500, sh2: 450, sh3: 400, status: "pending" },
+      { date: tomorrow,  line: "A", skuId: skuMap["SKU001"], sh1: 600, sh2: 550, sh3: 500, status: "pending" },
+      { date: tomorrow,  line: "B", skuId: skuMap["SKU002"], sh1: 300, sh2: 350, sh3: 250, status: "pending" },
+    ].filter((s): s is typeof s & { skuId: string } => Boolean(s.skuId));
 
+    let schedCount = 0;
     for (const sd of schedData) {
-        const exist = await db.schedule.findFirst({
-            where: { date: new Date(sd.date), line: sd.line, skuId: sd.skuId }
+      const exist = await db.schedule.findFirst({
+        where: { date: sd.date, line: sd.line, skuId: sd.skuId },
+      });
+      if (!exist) {
+        await db.schedule.create({
+          data: {
+            date: sd.date,
+            line: sd.line,
+            skuId: sd.skuId,
+            sh1: sd.sh1,
+            sh2: sd.sh2,
+            sh3: sd.sh3,
+            status: sd.status,
+          },
         });
-        if (!exist) {
-            await db.schedule.create({ data: { date: new Date(sd.date), line: sd.line, skuId: sd.skuId as string, sh1: sd.sh1, sh2: sd.sh2, sh3: sd.sh3, status: sd.status } });
-        }
+        schedCount++;
+      }
     }
-    console.log(`✅ Schedules (${schedData.length})`);
+    console.log(`✅ Schedules (${schedCount} baru, ${schedData.length - schedCount} sudah ada)`);
   }
 
   console.log("\n🎉 Seed completed successfully!");

@@ -24,7 +24,9 @@ const TransitRelocationPage = (() => {
             <h3 style="margin-bottom: var(--sp-4); color: var(--text-primary); font-weight: 700; border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 10px;">1. Validasi Barcode Palet</h3>
             <div class="form-group">
               <label class="form-label" style="font-weight:600;">Scan / Ketik Barcode</label>
-              <input type="text" id="relocate-barcode" class="form-control" placeholder="Scan Barcode Palet..." autofocus style="font-size: 1.2rem; padding: 16px; background: rgba(0,0,0,0.2); font-family: monospace; color: #fff;" />
+              <div id="barcode-input-container" style="display:flex; gap:8px; align-items:stretch;">
+                <input type="text" id="relocate-barcode" class="form-control" placeholder="Scan Barcode Palet..." autofocus style="flex:1; font-size: 1.2rem; padding: 16px; background: rgba(0,0,0,0.2); font-family: monospace; color: #fff;" />
+              </div>
               <div id="barcode-info" style="margin-top: 16px; min-height: 80px; padding: 16px; border-radius: 8px; background: rgba(255,255,255,0.03); border: 1px dashed rgba(255,255,255,0.1); font-size: 0.9rem;">
                  <span style="color:var(--text-secondary);">Silakan scan barcode untuk melihat lokasi saat ini...</span>
               </div>
@@ -55,11 +57,17 @@ const TransitRelocationPage = (() => {
 
   function setupEvents() {
     const barcodeInput = document.getElementById('relocate-barcode');
+    const inputContainer = document.getElementById('barcode-input-container');
     const targetSelect = document.getElementById('relocate-target');
     const submitBtn = document.getElementById('btn-submit-relocate');
     const infoBox = document.getElementById('barcode-info');
 
     if (!barcodeInput || !targetSelect || !submitBtn || !infoBox) return;
+
+    if (window.CameraScanner && inputContainer) {
+      const camBtn = CameraScanner.createScanButton(barcodeInput);
+      inputContainer.appendChild(camBtn);
+    }
 
     barcodeInput.addEventListener('input', (e) => {
       const val = e.target.value.trim();
@@ -128,7 +136,7 @@ const TransitRelocationPage = (() => {
         if (block) {
           const row = block.rows.find(r => r.id === invMatch.rowId);
           if (row) {
-            asalText = `Blok B${block.blockNumber}.${row.rowNumber}`;
+            asalText = `Blok ${block.blockCode}.${row.rowNumber}`;
           }
         }
       }
@@ -186,7 +194,7 @@ const TransitRelocationPage = (() => {
            const flexLabel = row.isFlexible ? ' [SLOW]' : '';
            const matLabel = row.material && row.material !== 'MIXED STOCK' ? ` (${row.material})` : (row.isFlexible && currentQty > 0 ? ' (Mixed)' : ' (Kosong)');
 
-           option.textContent = `B${block.blockNumber}.${row.rowNumber}${flexLabel}${matLabel} - Sisa ${row.maxPallets - currentQty} Slot`;
+           option.textContent = `${block.blockCode}.${row.rowNumber}${flexLabel}${matLabel} - Sisa ${row.maxPallets - currentQty} Slot`;
            targetSelect.appendChild(option);
          });
        });

@@ -12,7 +12,16 @@ export async function getSkuById(id: string) {
 }
 
 export async function getSkuByCode(code: string) {
-  return db.sku.findUnique({ where: { code } });
+  let sku = await db.sku.findUnique({ where: { code } });
+  // Fallback: try by UUID for legacy data
+  if (!sku) {
+    try {
+      sku = await db.sku.findUnique({ where: { id: code } });
+    } catch {
+      // Invalid UUID format, ignore
+    }
+  }
+  return sku;
 }
 
 export async function createSku(data: { code: string; name: string; category?: string; uom?: string; supplierId?: string }) {
@@ -43,6 +52,57 @@ export async function getBomBySkuId(skuId: string) {
   return db.bomComponent.findMany({
     where: { skuId },
     orderBy: { sortOrder: 'asc' }
+  });
+}
+
+export async function getBomBySkuCode(code: string) {
+  // Try finding by code first (expected path)
+  let sku = await db.sku.findUnique({ where: { code } });
+  
+  // Fallback: try finding by UUID (for legacy schedules that stored UUID instead of code)
+  if (!sku) {
+    try {
+      sku = await db.sku.findUnique({ where: { id: code } });
+    } catch {
+      // Invalid UUID format, ignore
+    }
+  }
+  
+  if (!sku) return [];
+  return db.bomComponent.findMany({
+    where: { skuId: sku.id },
+    orderBy: { sortOrder: 'asc' }
+  });
+}
+
+/**
+ * Get BOM components for a specific SKU + Line combination.
+ * Returns components where line matches OR line is NULL (universal components).
+ * This ensures line-specific materials are only applied to the correct production line.
+ * Supports comma-separated lines in the DB (e.g. "U,V,E").
+ */
+export async function getBomBySkuCodeAndLine(code: string, line: string) {
+  let sku = await db.sku.findUnique({ where: { code } });
+  if (!sku) {
+    try {
+      sku = await db.sku.findUnique({ where: { id: code } });
+    } catch {
+      // Invalid UUID format, ignore
+    }
+  }
+  if (!sku) return [];
+  
+  // Fetch all BOMs for this SKU
+  const allBoms = await db.bomComponent.findMany({
+    where: { skuId: sku.id },
+    orderBy: { sortOrder: 'asc' }
+  });
+  
+  // Filter in JS to ensure exact string matching (e.g., line 'A' shouldn't match 'AB')
+  return allBoms.filter(b => {
+    if (!b.line) return true; // Universal component
+    const lines = b.line.split(',').map(l => l.trim());
+    return lines.includes(line);
   });
 }
 
@@ -160,7 +220,7 @@ export async function getAllUom() {
 export async function getFullBlockLayout(tx?: any) {
   const client = tx || db;
   const blocks = await client.blockLayout.findMany({
-    orderBy: { blockNumber: 'asc' },
+    orderBy: { blockCode: 'asc' },
     include: {
       blockRows: {
         orderBy: { rowNumber: 'asc' }
@@ -186,7 +246,7 @@ export async function getFullBlockLayout(tx?: any) {
 }
 
 export async function saveFullBlockLayout(layout: Array<{
-  blockNumber: number;
+  blockCode: string;
   skuCategories?: string[];
   rows: Array<{
     rowNumber: number;
@@ -205,7 +265,7 @@ export async function saveFullBlockLayout(layout: Array<{
 
     for (let i = 0; i < layout.length; i++) {
       const block = layout[i];
-      let dbBlock = existingBlocks.find((b: any) => b.blockNumber === block.blockNumber);
+      let dbBlock = existingBlocks.find((b: any) => b.blockCode === block.blockCode);
       
       if (dbBlock) {
         dbBlock = await tx.blockLayout.update({
@@ -215,7 +275,7 @@ export async function saveFullBlockLayout(layout: Array<{
       } else {
         dbBlock = await tx.blockLayout.create({
           data: {
-            blockNumber: block.blockNumber,
+            blockCode: block.blockCode,
             skuCategories: block.skuCategories ? JSON.stringify(block.skuCategories) : null,
             sortOrder: i,
           }

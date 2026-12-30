@@ -35,39 +35,58 @@ const StockMutationPage = (() => {
           <button id="btn-export-pdf" class="btn btn-danger">⬇️ Export PDF</button>
         </div>
       `;
-      page.appendChild(header);
+    page.appendChild(header);
 
-      // Fetch mutations from Backend API based on active filters
-      await PMCStore.loadStockMutationsFromAPI(currentFilters);
+    // Filters Sections
+    const filterSection = document.createElement('div');
+    filterSection.className = 'section';
+    filterSection.style.display = 'flex';
+    filterSection.style.gap = 'var(--sp-4)';
+    filterSection.style.flexWrap = 'wrap';
+    filterSection.style.alignItems = 'end';
+    page.appendChild(filterSection);
 
-      // Filters Sections
-      const filterSection = document.createElement('div');
-      filterSection.className = 'section';
-      filterSection.style.display = 'flex';
-      filterSection.style.gap = 'var(--sp-4)';
-      filterSection.style.flexWrap = 'wrap';
-      filterSection.style.alignItems = 'end';
-      
-      // Populate lines and SKUs from master data
-      const skuMap = new Map();
-      if (PMCStore.bomData) {
-        PMCStore.bomData.forEach(b => {
-          if (b.skuId) {
-            const skuObj = PMCStore.getSKU(b.skuId);
-            skuMap.set(b.skuId, skuObj ? skuObj.name : b.skuId);
-          }
-        });
-      }
-      if (PMCStore.lineStock) Object.keys(PMCStore.lineStock).forEach(ln => cachedLines.add(ln));
-      if (PMCStore.linePerSku) PMCStore.linePerSku.forEach(l => { if (l.line) cachedLines.add(l.line); });
-      // Fallback: Selalu tampilkan Line produksi utama
-      ['A', 'B', 'C', 'D', 'E', 'Produksi'].forEach(l => cachedLines.add(l));
-      
-      const lines = ['ALL', 'Gudang -> Transit', 'Transit -> Gudang', ...Array.from(cachedLines).sort(), 'Koreksi Saldo Awal', 'Stock Check Adjustment', 'BPP Adjustment'];
-      const sortedSkus = Array.from(skuMap.entries())
-        .sort((a, b) => a[1].localeCompare(b[1]))
-        .map(([id, name]) => ({ id, name }));
-      // Select Start Date
+    // Spinner Area
+    const tableSection = document.createElement('div');
+    tableSection.className = 'section';
+    tableSection.innerHTML = `<div class="loading-spinner">Memuat data mutasi...</div>`;
+    page.appendChild(tableSection);
+
+    // Fetch mutations from Backend API
+    await PMCStore.loadTransitInfoFromAPI();
+    await PMCStore.loadStockMutationsFromAPI(currentFilters);
+    
+    // Populate lines and SKUs from master data
+    const skuMap = new Map();
+    if (PMCStore.bomData) {
+      PMCStore.bomData.forEach(b => {
+        if (b.skuId) {
+          const skuObj = PMCStore.getSKU(b.skuId);
+          skuMap.set(b.skuId, skuObj ? skuObj.name : b.skuId);
+        }
+      });
+    }
+
+    if (PMCStore.lineStock) Object.keys(PMCStore.lineStock).forEach(ln => cachedLines.add(ln));
+    if (PMCStore.linePerSku) PMCStore.linePerSku.forEach(l => { if (l.line) cachedLines.add(l.line); });
+    ['A', 'B', 'C', 'D', 'E', 'Produksi'].forEach(l => cachedLines.add(l));
+    
+    const lines = ['ALL', 'Gudang -> Transit', 'Transit -> Gudang', ...Array.from(cachedLines).sort(), 'Koreksi Saldo Awal', 'Stock Check Adjustment', 'BPP Adjustment'];
+    const sortedSkus = Array.from(skuMap.entries())
+      .sort((a, b) => a[1].localeCompare(b[1]))
+      .map(([id, name]) => ({ id, name }));
+
+    // Append page NOW so the UI shows the header and loading spinner!
+    container.appendChild(page);
+
+    // Fetch mutations from Backend API
+    await PMCStore.loadTransitInfoFromAPI();
+    await PMCStore.loadStockMutationsFromAPI(currentFilters);
+
+    // Remove Spinner
+    tableSection.innerHTML = '';
+    
+    // Select Start Date
       const selDateStart = document.createElement('div');
       selDateStart.className = 'form-group';
       selDateStart.style.flex = '1';
@@ -127,7 +146,7 @@ const StockMutationPage = (() => {
         await PMCStore.loadTransitInfoFromAPI();
       }
       (PMCStore.transitInfoCache.blocks || []).forEach(b => {
-        blockOpts += `<option value="${b.id}" ${currentFilters.block === b.id ? 'selected' : ''}>Blok ${b.blockNumber}</option>`;
+        blockOpts += `<option value="${b.id}" ${currentFilters.block === b.id ? 'selected' : ''}>Blok ${b.blockCode}</option>`;
       });
       selBlock.innerHTML = `<label class="form-label">Blok</label><select id="filter-block" class="form-control">${blockOpts}</select>`;
       
@@ -142,7 +161,7 @@ const StockMutationPage = (() => {
         const selectedBlock = (PMCStore.transitInfoCache.blocks || []).find(b => b.id === currentFilters.block);
         if (selectedBlock && selectedBlock.rows) {
           selectedBlock.rows.forEach(r => {
-            const label = `B.${selectedBlock.blockNumber}.${r.rowNumber}`;
+            const label = `${selectedBlock.blockCode}.${r.rowNumber}`;
             rowOpts += `<option value="${r.id}" ${currentFilters.row === r.id ? 'selected' : ''}>${label}</option>`;
           });
         }
@@ -187,8 +206,7 @@ const StockMutationPage = (() => {
       const { reportList, summary } = PMCStore.getMutationReport(currentFilters);
       
 
-      
-      const tableSection = document.createElement('div');
+      // tableSection is already created and appended at the top
       tableSection.className = 'section';
       tableSection.style.overflowX = 'auto';
 
@@ -421,7 +439,7 @@ const StockMutationPage = (() => {
         ['Filter Material:', currentFilters.material],
         ['Filter Line:', currentFilters.line],
         ['Filter SKU:', currentFilters.sku],
-        ['Filter Blok:', currentFilters.block !== 'ALL' ? `Blok ${ (PMCStore.transitInfoCache.blocks || []).find(b => b.id === currentFilters.block)?.blockNumber || '' }` : 'Semua Blok'],
+        ['Filter Blok:', currentFilters.block !== 'ALL' ? `Blok ${ (PMCStore.transitInfoCache.blocks || []).find(b => b.id === currentFilters.block)?.blockCode || '' }` : 'Semua Blok'],
         [],
         ['Material / Produk', 'UOM', 'Saldo Awal', 'Masuk (Gudang)', 'Retur (Line)', 'Pengeluaran (OUT)', 'Penyesuaian (ADJ)', 'Saldo Akhir', 'Stok Aktual', 'Selisih']
       ];
@@ -469,7 +487,7 @@ const StockMutationPage = (() => {
       doc.text(`Filter Tanggal: ${dateText}`, 14, 30);
       doc.text(`Filter Material: ${currentFilters.material}`, 14, 36);
       doc.text(`Filter Line: ${currentFilters.line} | Filter SKU: ${currentFilters.sku}`, 14, 42);
-      const blockText = currentFilters.block !== 'ALL' ? `Blok ${ (PMCStore.transitInfoCache.blocks || []).find(b => b.id === currentFilters.block)?.blockNumber || '' }` : 'Semua Blok';
+      const blockText = currentFilters.block !== 'ALL' ? `Blok ${ (PMCStore.transitInfoCache.blocks || []).find(b => b.id === currentFilters.block)?.blockCode || '' }` : 'Semua Blok';
       doc.text(`Filter Blok: ${blockText}`, 14, 48);
 
       const tableCol = ["Material / Produk", "UOM", "Awal", "Msk Gdg", "Retur", "Out", "ADJ", "Book", "Act", "Sel"];
